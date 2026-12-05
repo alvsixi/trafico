@@ -1,0 +1,9 @@
+{
+  "casa": "Barcelona",
+  "veraneo": "Puigcerdà",
+  "zona": "Europe/Madrid",
+  "franjas": [
+    { "dias": ["viernes"], "sentido": "subida", "desde": "14:00", "hasta": "24:00" },
+    { "dias": ["domingo"], "sentido": "bajada", "desde": "14:00", "hasta": "24:00" }
+  ]
+}
