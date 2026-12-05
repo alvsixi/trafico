@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Hace una medición con la API de rutas de Google si ahora toca según config.json
-y la añade a data.csv. Lo ejecuta GitHub Actions cada 15 minutos (solo stdlib)."""
+y la añade a data.csv. Lo ejecuta GitHub Actions cada 15 minutos (solo stdlib).
+Horario fijo: viernes (subida) y domingo (bajada), 14:00-24:00. Más una petición puntual
+"hoy" en config.json que solo vale el mismo día. Tope duro: 45 consultas al día."""
 import csv, json, os, sys, urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -16,15 +18,33 @@ def minutos(hhmm):
     return int(h) * 60 + int(m)
 
 
+# Horario FIJO: no se lee de config.json, así nadie puede aumentar las consultas desde los ajustes.
+FRANJAS = [
+    {"dias": ["viernes"], "sentido": "subida", "desde": "14:00", "hasta": "24:00"},
+    {"dias": ["domingo"], "sentido": "bajada", "desde": "14:00", "hasta": "24:00"},
+]
+MAX_POR_DIA = 45  # tope duro de consultas al día, pase lo que pase
+
+
 def franja_activa(cfg, ahora):
-    """Devuelve la franja de config.json que toca ahora, o None."""
+    """Devuelve la franja que toca ahora (horario fijo o petición de 'medir hoy'), o None."""
     dia, fecha = DIAS[ahora.weekday()], ahora.strftime("%Y-%m-%d")
     t = ahora.hour * 60 + ahora.minute
-    for f in cfg.get("franjas", []):
-        toca = f.get("fecha") == fecha if "fecha" in f else dia in f.get("dias", [])
-        if toca and minutos(f.get("desde", "14:00")) <= t < minutos(f.get("hasta", "24:00")):
+    # Petición puntual desde la página: solo vale el mismo día en que se pidió, hasta las 24:00.
+    hoy = cfg.get("hoy")
+    if hoy and hoy.get("fecha") == fecha and t >= minutos(hoy.get("desde", "00:00")):
+        return {"sentido": hoy.get("sentido", "bajada")}
+    for f in FRANJAS:
+        if dia in f["dias"] and minutos(f["desde"]) <= t < minutos(f["hasta"]):
             return f
     return None
+
+
+def consultas_hoy(fecha):
+    ruta = RAIZ / "data.csv"
+    if not ruta.exists():
+        return 0
+    return sum(1 for l in ruta.read_text(encoding="utf-8").splitlines()[1:] if l.startswith(fecha))
 
 
 def consultar(clave, origen, destino):
@@ -58,6 +78,9 @@ def main():
         franja = franja_activa(cfg, ahora)
     if not franja:
         print(f"{ahora:%a %H:%M}: hoy no toca medir")
+        return
+    if consultas_hoy(ahora.strftime("%Y-%m-%d")) >= MAX_POR_DIA:
+        print(f"{ahora:%a %H:%M}: tope diario de {MAX_POR_DIA} consultas alcanzado")
         return
     sentido = franja.get("sentido", "bajada")
     casa, veraneo = cfg["casa"], cfg["veraneo"]
