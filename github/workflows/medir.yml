@@ -1,0 +1,44 @@
+name: Medir trayecto
+
+on:
+  schedule:
+    # Cada 15 min entre las 12:00 y las 22:45 UTC (cubre 14:00-24:00 en España, invierno y verano).
+    # medir.py decide con config.json si ese día y hora toca medir.
+    - cron: "*/15 12-22 * * *"
+  workflow_dispatch:
+    inputs:
+      forzar:
+        description: "Medir ahora aunque no toque (para probar)"
+        type: boolean
+        default: false
+      sentido:
+        description: "Sentido de la prueba"
+        type: choice
+        options: [bajada, subida]
+        default: bajada
+
+permissions:
+  contents: write
+
+concurrency:
+  group: medir
+
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Medir
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          FORZAR: ${{ inputs.forzar && '1' || '' }}
+          SENTIDO: ${{ inputs.sentido }}
+        run: python3 medir.py
+
+      - name: Guardar la medición
+        run: |
+          git config user.name "medidor"
+          git config user.email "medidor@users.noreply.github.com"
+          git add data.csv
+          git diff --cached --quiet || (git commit -m "medición" && git pull --rebase -q && git push)
