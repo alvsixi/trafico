@@ -1,6 +1,6 @@
 {
-  "casa": "Barcelona",
-  "veraneo": "Puigcerdà",
+  "casa": "Carrer de Muntaner amb Ronda del General Mitre, Barcelona",
+  "veraneo": "Bolvir, Girona",
   "zona": "Europe/Madrid",
   "franjas": [
     { "dias": ["viernes"], "sentido": "subida", "desde": "14:00", "hasta": "24:00" },
