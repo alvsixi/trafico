@@ -24,6 +24,7 @@ FRANJAS = [
     {"dias": ["domingo"], "sentido": "bajada", "desde": "14:00", "hasta": "24:00"},
 ]
 MAX_POR_DIA = 45  # tope duro de consultas al día, pase lo que pase
+MIN_ENTRE_MEDICIONES = 10  # minutos; evita duplicados si coinciden dos disparadores
 
 
 def franja_activa(cfg, ahora):
@@ -38,6 +39,17 @@ def franja_activa(cfg, ahora):
         if dia in f["dias"] and minutos(f["desde"]) <= t < minutos(f["hasta"]):
             return f
     return None
+
+
+def ultima_medicion():
+    ruta = RAIZ / "data.csv"
+    if not ruta.exists():
+        return None
+    filas = [l for l in ruta.read_text(encoding="utf-8").splitlines()[1:] if l.strip()]
+    try:
+        return datetime.strptime(filas[-1].split(",")[0], "%Y-%m-%d %H:%M") if filas else None
+    except ValueError:
+        return None
 
 
 def consultas_hoy(fecha):
@@ -82,6 +94,11 @@ def main():
     if consultas_hoy(ahora.strftime("%Y-%m-%d")) >= MAX_POR_DIA:
         print(f"{ahora:%a %H:%M}: tope diario de {MAX_POR_DIA} consultas alcanzado")
         return
+    if not os.environ.get("FORZAR"):
+        ult = ultima_medicion()
+        if ult and 0 <= (ahora.replace(tzinfo=None) - ult).total_seconds() < MIN_ENTRE_MEDICIONES * 60:
+            print(f"{ahora:%a %H:%M}: ya se midió hace menos de {MIN_ENTRE_MEDICIONES} min")
+            return
     sentido = franja.get("sentido", "bajada")
     casa, veraneo = cfg["casa"], cfg["veraneo"]
     origen, destino = (veraneo, casa) if sentido == "bajada" else (casa, veraneo)
@@ -95,7 +112,7 @@ def main():
         sys.exit(f"Error al consultar Google: {e}")
 
     ruta = RAIZ / "data.csv"
-    nuevo = not ruta.exists()
+    nuevo = not ruta.exists() or ruta.stat().st_size == 0  # sin cabecera si el archivo está vacío
     with open(ruta, "a", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         if nuevo:
