@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tiempo de viaje</title>
 <style>
-:root{--bg:#eef1f3;--card:#fff;--ink:#1b2328;--mute:#66737b;--line:#d5dce0;--road:#e0a100;--free:#2f8f6b;--bad:#c8402f;
+:root{--bg:#eef1f3;--card:#fff;--ink:#1b2328;--mute:#66737b;--line:#d5dce0;--road:#e0a100;--free:#2f8f6b;--bad:#c8402f;--ref:#3b6ea8;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#12171a;--card:#1b2227;--ink:#e8edf0;--mute:#8b989f;--line:#2e383e;--road:#f2b705;--free:#4cc29a;--bad:#ee6a57;color-scheme:dark}}
+@media (prefers-color-scheme:dark){:root{--bg:#12171a;--card:#1b2227;--ink:#e8edf0;--mute:#8b989f;--line:#2e383e;--road:#f2b705;--free:#4cc29a;--bad:#ee6a57;--ref:#6fa0dc;color-scheme:dark}}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
@@ -19,9 +19,9 @@ button,select,input{font:inherit;color:var(--ink);background:var(--card);border:
 button{cursor:pointer}
 button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .seg{display:flex}.seg button{border-radius:0}.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0;border-left:0}
-.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#cmp.on,.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 :focus-visible{outline:2px solid var(--road);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .stat b{display:block;font-size:1.45rem;line-height:1.2}
 .stat span{font-size:.8rem;color:var(--mute)}
@@ -44,6 +44,7 @@ summary{cursor:pointer;font-weight:600}
 <div class="bar">
 <div class="seg" role="group" aria-label="Sentido"><button id="sSub">Subida</button><button id="sBaj">Bajada</button></div>
 <select id="dia" aria-label="Día"></select>
+<button id="cmp" aria-pressed="false">Comparar con otros días</button>
 </div>
 <div id="out"></div>
 <p class="note" id="prog"></p>
@@ -81,8 +82,17 @@ function franjaHoy(){var h=hoy(),p=h.split('-'),dn=NOM[new Date(+p[0],p[1]-1,+p[
 function opciones(){var h=hoy(),s={};datos.forEach(function(x){if(x.se===sentido&&x.d!==h)s[x.d]=1});
   var ds=Object.keys(s).sort().reverse(),o='<option value="'+h+'">Hoy, '+etq(h)+'</option>';
   ds.forEach(function(x){o+='<option value="'+x+'">'+etq(x)+'</option>'});sel.innerHTML=o;sel.value=vista}
+var comp=false;try{comp=localStorage.getItem('trafico:comparar')==='1'}catch(e){}
+function pct(a,p){a=a.slice().sort(function(x,y){return x-y});var i=(a.length-1)*p,lo=Math.floor(i),hi=Math.ceil(i);return a[lo]+(a[hi]-a[lo])*(i-lo)}
+function estad(){var g={},dias={};
+  datos.forEach(function(x){if(x.se!==sentido)return;var k=Math.round(x.t/15)*15;(g[k]=g[k]||{})[x.d]=x.m;(dias[x.d]=dias[x.d]||[]).push(x)});
+  var sl=Object.keys(g).map(Number).sort(function(a,b){return a-b}).map(function(k){var v=Object.keys(g[k]).map(function(d){return g[k][d]});
+    return {t:k,n:v.length,med:pct(v,.5),p5:pct(v,.05),p25:pct(v,.25),p75:pct(v,.75),p90:pct(v,.9),p95:pct(v,.95)}});
+  return {slots:sl,dias:dias}}
+function tarde(sl,k){var r=null;sl.forEach(function(s){if(s.t+s[k]<=1440)r=s});return r}
 function pinta(){
   $('sSub').className=sentido==='subida'?'on':'';$('sBaj').className=sentido==='bajada'?'on':'';
+  $('cmp').className=comp?'on':'';$('cmp').setAttribute('aria-pressed',comp?'true':'false');
   $('ruta').textContent=sentido==='bajada'?cfg.veraneo+' → '+cfg.casa:cfg.casa+' → '+cfg.veraneo;
   opciones();
   $('prog').textContent=(demo?'Ejemplo con datos inventados. ':'')+'Se mide los viernes (subida) y los domingos (bajada), de 14:00 a 24:00.'+(cfg.hoy&&cfg.hoy.fecha===hoy()?' Hoy también, desde las '+cfg.hoy.desde+' ('+cfg.hoy.sentido+').':'');
@@ -90,22 +100,44 @@ function pinta(){
   if(!r.length){out.innerHTML='<div class="empty">No hay mediciones de '+sentido+' para este día todavía.</div>';return}
   var mn=r[0],mx=r[0];r.forEach(function(x){if(x.m<mn.m)mn=x;if(x.m>mx.m)mx=x});
   var last=r[r.length-1],ss=r.filter(function(x){return x.s!=null}),base=ss.length?ss.reduce(function(a,x){return a+x.s},0)/ss.length:null;
-  var W=640,H=300,L=44,R=14,T=16,B=30,t0=r[0].t,t1=Math.max(last.t,t0+30);
-  var top=Math.max(mx.m,base||0),bot=Math.min(mn.m,base==null?mn.m:base);
+  var E=comp?estad():null,sl=E?E.slots:[],bw=null,ex=[];
+  if(E){Object.keys(E.dias).forEach(function(d){var v=E.dias[d].slice().sort(function(a,b){return a.t-b.t});
+      if(v.length>=6)ex.push({d:d,v:v,m:v.reduce(function(a,x){return a+x.m},0)/v.length})});
+    ex.sort(function(a,b){return a.m-b.m});if(ex.length>1)bw={b:ex[0],w:ex[ex.length-1]}}
+  var W=640,H=300,L=44,R=14,T=16,B=30,tmin=r[0].t,tmax=last.t;
+  sl.forEach(function(s){tmin=Math.min(tmin,s.t);tmax=Math.max(tmax,s.t)});
+  var t0=tmin,t1=Math.max(tmax,t0+30),top=Math.max(mx.m,base||0),bot=Math.min(mn.m,base==null?mn.m:base);
+  sl.forEach(function(s){top=Math.max(top,s.p95);bot=Math.min(bot,s.p5)});
+  if(bw){bw.b.v.forEach(function(x){bot=Math.min(bot,x.m)});bw.w.v.forEach(function(x){top=Math.max(top,x.m)})}
   var ymax=Math.ceil(top*1.1/20)*20,ymin=Math.max(0,Math.floor(bot*.8/20)*20);
   var X=function(t){return L+(t-t0)/(t1-t0)*(W-L-R)},Y=function(m){return T+(1-(m-ymin)/(ymax-ymin))*(H-T-B)};
+  var pt=function(t,m){return X(t).toFixed(1)+','+Y(m).toFixed(1)};
+  var banda=function(a,b,o){var up=sl.map(function(s){return pt(s.t,s[b])}),lo=sl.map(function(s){return pt(s.t,s[a])}).reverse();
+    return '<path d="M'+up.join(' L')+' L'+lo.join(' L')+'Z" fill="var(--ref)" opacity="'+o+'"/>'};
+  var linea=function(v,c,w,o){return '<path d="M'+v.map(function(x){return pt(x.t,x.m)}).join(' L')+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" opacity="'+o+'" stroke-linejoin="round"/>'};
   var g='',i,step=(ymax-ymin)>120?40:20,rg=t1-t0,ts=rg>240?60:rg>90?30:15;
   for(i=ymin;i<=ymax;i+=step)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(i)+'" y2="'+Y(i)+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(Y(i)+4)+'" text-anchor="end">'+i+'</text>';
   for(i=Math.ceil(t0/ts)*ts;i<=t1;i+=ts)g+='<text x="'+X(i)+'" y="'+(H-10)+'" text-anchor="middle">'+hm(i)+'</text>';
-  var pts=r.map(function(x){return X(x.t).toFixed(1)+','+Y(x.m).toFixed(1)}).join(' L');
+  if(sl.length>1){g+=banda('p5','p95',.14)+banda('p25','p75',.26)}
+  if(bw){g+=linea(bw.b.v,'var(--free)',1.3,.8)+linea(bw.w.v,'var(--bad)',1.3,.8)}
+  if(sl.length>1)g+=linea(sl.map(function(s){return {t:s.t,m:s.med}}),'var(--ref)',2,1);
+  var pts=r.map(function(x){return pt(x.t,x.m)}).join(' L');
   if(base!=null)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(base)+'" y2="'+Y(base)+'" stroke="var(--free)" stroke-dasharray="5 4"/><text x="'+(W-R)+'" y="'+(Y(base)-5)+'" text-anchor="end" style="fill:var(--free)">sin tráfico</text>';
-  if(r.length>1)g+='<path d="M'+X(t0)+','+Y(ymin)+' L'+pts+' L'+X(last.t)+','+Y(ymin)+'Z" fill="var(--road)" opacity=".16"/><path d="M'+pts+'" fill="none" stroke="var(--road)" stroke-width="2.5" stroke-linejoin="round"/>';
+  if(r.length>1)g+='<path d="M'+X(r[0].t)+','+Y(ymin)+' L'+pts+' L'+X(last.t)+','+Y(ymin)+'Z" fill="var(--road)" opacity=".16"/><path d="M'+pts+'" fill="none" stroke="var(--road)" stroke-width="2.5" stroke-linejoin="round"/>';
   if(r.length<40)r.forEach(function(x){g+='<circle cx="'+X(x.t)+'" cy="'+Y(x.m)+'" r="3.5" fill="var(--road)"/>'});
   if(r.length>1)g+='<circle cx="'+X(mn.t)+'" cy="'+Y(mn.m)+'" r="5.5" fill="var(--free)"/><circle cx="'+X(mx.t)+'" cy="'+Y(mx.m)+'" r="5.5" fill="var(--bad)"/>';
-  out.innerHTML='<div class="stats"><div class="stat"><span>Mejor salida</span><b style="color:var(--free)">'+hm(mn.t)+'</b><span>'+dur(mn.m)+'</span></div>'
+  var cards='<div class="stat"><span>Mejor salida</span><b style="color:var(--free)">'+hm(mn.t)+'</b><span>'+dur(mn.m)+'</span></div>'
    +'<div class="stat"><span>Peor salida</span><b style="color:var(--bad)">'+hm(mx.t)+'</b><span>'+dur(mx.m)+'</span></div>'
-   +'<div class="stat"><span>Última medición</span><b>'+dur(last.m)+'</b><span>a las '+hm(last.t)+'</span></div></div>'
-   +'<div class="chart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Minutos de trayecto según la hora de salida">'+g+'</svg></div>'}
+   +'<div class="stat"><span>Última medición</span><b>'+dur(last.m)+'</b><span>a las '+hm(last.t)+'</span></div>';
+  var nota='';
+  if(comp){var tm=tarde(sl,'med'),tb=tarde(sl,'p90'),nd=Object.keys(E.dias).length;
+    var inc=tm&&tm===sl[sl.length-1]&&tm.t<1425;
+    cards+='<div class="stat"><span>Salir como muy tarde</span><b style="color:var(--ref)">'+(tm&&!inc?hm(tm.t):'—')+'</b><span>'+(inc?'faltan datos de más tarde':tm?'llegas sobre las '+hm(tm.t+tm.med):'no llegas antes de las 24:00')+'</span></div>';
+    nota='<p class="note"><span style="color:var(--road)">━</span> este día · <span style="color:var(--ref)">━</span> mediana de '+nd+(nd===1?' día':' días')+' · franja clara: 9 de cada 10 días · franja oscura: 5 de cada 10'
+     +(bw?' · líneas finas: mejor día ('+etq(bw.b.d)+') y peor día ('+etq(bw.w.d)+')':'')+'.'
+     +(tb&&tm&&!inc&&tb.t<tm.t?' En un día malo (1 de cada 10), sal antes de las '+hm(tb.t)+'.':'')+'</p>'}
+  out.innerHTML='<div class="stats">'+cards+'</div>'
+   +'<div class="chart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Minutos de trayecto según la hora de salida">'+g+'</svg></div>'+nota}
 function ahoraHM(){var n=new Date();return pad(n.getHours())+':'+pad(n.getMinutes())}
 function estadoHoy(){var a=cfg.hoy&&cfg.hoy.fecha===hoy();$('hoyEst').textContent=a?'Midiendo hoy desde las '+cfg.hoy.desde+' ('+cfg.hoy.sentido+') hasta las 24:00.':'Hoy no hay medición extra.'}
 function ajustes(){$('casa').value=cfg.casa;$('ver').value=cfg.veraneo;
@@ -135,6 +167,7 @@ function arranca(){
 $('sSub').onclick=function(){sentido='subida';vista=hoy();pinta()};
 $('sBaj').onclick=function(){sentido='bajada';vista=hoy();pinta()};
 sel.onchange=function(){vista=sel.value;pinta()};
+$('cmp').onclick=function(){comp=!comp;try{localStorage.setItem('trafico:comparar',comp?'1':'0')}catch(e){}pinta()};
 $('guardar').onclick=guarda;$('hoyOn').onclick=hoyOn;$('hoyOff').onclick=hoyOff;
 var nc='?'+Date.now();
 fetch('config.json'+nc).then(function(x){return x.json()}).then(function(c){cfg=c}).catch(function(){})
