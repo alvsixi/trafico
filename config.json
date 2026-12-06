@@ -2,5 +2,9 @@
   "casa": "Carrer de Muntaner amb Ronda del General Mitre, Barcelona",
   "veraneo": "Bolvir, Girona",
   "zona": "Europe/Madrid",
-  "hoy": null
+  "hoy": {
+    "fecha": "2026-12-07",
+    "sentido": "bajada",
+    "desde": "00:22"
+  }
 }
