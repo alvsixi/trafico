@@ -23,7 +23,7 @@ FRANJAS = [
     {"dias": ["viernes"], "sentido": "subida", "desde": "14:00", "hasta": "24:00"},
     {"dias": ["domingo"], "sentido": "bajada", "desde": "14:00", "hasta": "24:00"},
 ]
-MAX_POR_DIA = 45  # tope duro de consultas al día, pase lo que pase
+MAX_POR_DIA = 70  # tope duro de consultas al día, pase lo que pase
 MIN_ENTRE_MEDICIONES = 10  # minutos; evita duplicados si coinciden dos disparadores
 
 
