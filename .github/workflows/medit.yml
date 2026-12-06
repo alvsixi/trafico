@@ -4,7 +4,7 @@ on:
   schedule:
     # Cada 15 min entre las 12:00 y las 22:45 UTC (cubre 14:00-24:00 en España, invierno y verano).
     # medir.py decide con config.json si ese día y hora toca medir.
-    - cron: "*/15 12-22 * * *"
+    - cron: "7,22,37,52 6-22 * * *"
   workflow_dispatch:
     inputs:
       forzar:
