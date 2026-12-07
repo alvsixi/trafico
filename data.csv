@@ -1,4 +1,4 @@
-fecha_hora,sentido,minutos,minutos_sin_trafico,km,ruta
+fecha_hora,sentido,minutos,minutos_sin_trafico,km,ruta,tipo
 2026-12-06 14:55,bajada,106.5,109.2,146.1
 2026-12-06 15:40,bajada,110.1,109.2,146.1
 2026-12-06 16:46,bajada,115.2,109.2,146.1
@@ -62,3 +62,4 @@ fecha_hora,sentido,minutos,minutos_sin_trafico,km,ruta
 2026-12-07 22:15,bajada,106.2,109.2,146.1
 2026-12-07 22:30,bajada,106.6,109.2,146.1,C-16
 2026-12-07 22:45,bajada,106.2,109.2,146.1,C-16
+2026-12-07 23:01,bajada,107.1,109.2,146.1,C-16,extra
