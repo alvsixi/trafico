@@ -2,7 +2,8 @@
 """Hace una medición con la API de rutas de Google si ahora toca según config.json
 y la añade a data.csv. Lo ejecuta GitHub Actions cada 15 minutos (solo stdlib).
 Horario fijo: viernes (subida) y domingo (bajada), 14:00-24:00. Más una petición puntual
-"hoy" en config.json que solo vale el mismo día. Tope duro: 45 consultas al día."""
+"hoy" en config.json que solo vale el mismo día. Tope duro: 70 consultas al día.
+Guarda también la descripción de la ruta que elige Google (p. ej. por qué carretera va)."""
 import csv, json, os, sys, urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -72,13 +73,14 @@ def consultar(clave, origen, destino):
         headers={
             "Content-Type": "application/json",
             "X-Goog-Api-Key": clave,
-            "X-Goog-FieldMask": "routes.duration,routes.staticDuration,routes.distanceMeters",
+            "X-Goog-FieldMask": "routes.duration,routes.staticDuration,routes.distanceMeters,routes.description",
         },
     )
     with urllib.request.urlopen(req, timeout=30) as r:
         ruta = json.load(r)["routes"][0]
     seg = lambda s: round(int(s.rstrip("s")) / 60, 1)
-    return seg(ruta["duration"]), seg(ruta["staticDuration"]), round(ruta["distanceMeters"] / 1000, 1)
+    desc = str(ruta.get("description", "")).replace(",", ";").replace("\n", " ").strip()  # sin comas: va en un CSV
+    return seg(ruta["duration"]), seg(ruta["staticDuration"]), round(ruta["distanceMeters"] / 1000, 1), desc
 
 
 def main():
@@ -107,18 +109,23 @@ def main():
     if not clave:
         sys.exit("Falta el secreto GOOGLE_MAPS_API_KEY")
     try:
-        con, sin, km = consultar(clave, origen, destino)
+        con, sin, km, desc = consultar(clave, origen, destino)
     except Exception as e:
         sys.exit(f"Error al consultar Google: {e}")
 
     ruta = RAIZ / "data.csv"
+    CAB = "fecha_hora,sentido,minutos,minutos_sin_trafico,km,ruta"
     nuevo = not ruta.exists() or ruta.stat().st_size == 0  # sin cabecera si el archivo está vacío
+    if not nuevo:  # migra la cabecera antigua (5 columnas) a la nueva
+        t = ruta.read_text(encoding="utf-8")
+        if t.startswith("fecha_hora,sentido,minutos,minutos_sin_trafico,km\n"):
+            ruta.write_text(CAB + "\n" + t.split("\n", 1)[1], encoding="utf-8")
     with open(ruta, "a", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         if nuevo:
-            w.writerow(["fecha_hora", "sentido", "minutos", "minutos_sin_trafico", "km"])
-        w.writerow([ahora.strftime("%Y-%m-%d %H:%M"), sentido, con, sin, km])
-    print(f"{ahora:%a %H:%M} {sentido} {origen} -> {destino}: {con} min (sin tráfico {sin})")
+            w.writerow(CAB.split(","))
+        w.writerow([ahora.strftime("%Y-%m-%d %H:%M"), sentido, con, sin, km, desc])
+    print(f"{ahora:%a %H:%M} {sentido} {origen} -> {destino}: {con} min (sin tráfico {sin}) ruta: {desc or '?'}")
 
 
 if __name__ == "__main__":
