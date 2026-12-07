@@ -35,10 +35,10 @@ def franja_activa(cfg, ahora):
     # Días añadidos a mano desde la página (calendario): solo valen el mismo día, hasta las 24:00.
     for e in cfg.get("dias_extra", []):
         if e.get("fecha") == fecha and t >= minutos(e.get("desde", "00:00")):
-            return {"sentido": e.get("sentido", "bajada")}
+            return {"sentido": e.get("sentido", "bajada"), "tipo": "extra"}
     hoy = cfg.get("hoy")  # formato antiguo de "medir hoy"
     if hoy and hoy.get("fecha") == fecha and t >= minutos(hoy.get("desde", "00:00")):
-        return {"sentido": hoy.get("sentido", "bajada")}
+        return {"sentido": hoy.get("sentido", "bajada"), "tipo": "extra"}
     for f in FRANJAS:
         if dia in f["dias"] and minutos(f["desde"]) <= t < minutos(f["hasta"]):
             return f
@@ -90,7 +90,7 @@ def main():
     cfg = json.loads((RAIZ / "config.json").read_text(encoding="utf-8"))
     ahora = datetime.now(ZoneInfo(cfg.get("zona", "Europe/Madrid")))
     if os.environ.get("FORZAR"):  # prueba manual desde GitHub: mide aunque no toque
-        franja = {"sentido": os.environ.get("SENTIDO") or "bajada"}
+        franja = {"sentido": os.environ.get("SENTIDO") or "bajada", "tipo": "prueba"}
     else:
         franja = franja_activa(cfg, ahora)
     if not franja:
@@ -105,6 +105,7 @@ def main():
             print(f"{ahora:%a %H:%M}: ya se midió hace menos de {MIN_ENTRE_MEDICIONES} min")
             return
     sentido = franja.get("sentido", "bajada")
+    tipo = franja.get("tipo", "fijo")  # fijo = viernes/domingo habituales; extra = día añadido a mano
     casa, veraneo = cfg["casa"], cfg["veraneo"]
     origen, destino = (veraneo, casa) if sentido == "bajada" else (casa, veraneo)
 
@@ -117,18 +118,22 @@ def main():
         sys.exit(f"Error al consultar Google: {e}")
 
     ruta = RAIZ / "data.csv"
-    CAB = "fecha_hora,sentido,minutos,minutos_sin_trafico,km,ruta"
+    CAB = "fecha_hora,sentido,minutos,minutos_sin_trafico,km,ruta,tipo"
     nuevo = not ruta.exists() or ruta.stat().st_size == 0  # sin cabecera si el archivo está vacío
     if not nuevo:  # si la cabecera es antigua (sin columna ruta), la ampliamos; también arregla finales de línea de Windows
         t = ruta.read_text(encoding="utf-8").replace("\r\n", "\n")
         cab, _, resto = t.partition("\n")
-        if "ruta" not in cab and cab.count(",") == 4:
-            ruta.write_text(CAB + "\n" + resto, encoding="utf-8")
+        if "tipo" not in cab:
+            n = cab.count(",")
+            if n == 4:  # cabecera de 5 columnas
+                ruta.write_text(CAB + "\n" + resto, encoding="utf-8")
+            elif n == 5 and "ruta" in cab:  # cabecera de 6 columnas
+                ruta.write_text(cab + ",tipo\n" + resto, encoding="utf-8")
     with open(ruta, "a", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         if nuevo:
             w.writerow(CAB.split(","))
-        w.writerow([ahora.strftime("%Y-%m-%d %H:%M"), sentido, con, sin, km, desc])
+        w.writerow([ahora.strftime("%Y-%m-%d %H:%M"), sentido, con, sin, km, desc, tipo])
     print(f"{ahora:%a %H:%M} {sentido} {origen} -> {destino}: {con} min (sin tráfico {sin}) ruta: {desc or '?'}")
 
 

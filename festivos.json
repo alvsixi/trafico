@@ -1,0 +1,22 @@
+{
+  "fuente": "Generalitat de Catalunya (Ordre EMT/52/2026, calendario de fiestas laborales 2027), Ajuntament de Barcelona (fiestas locales 2027) y calendario de 2026. Sant Esteve de 2027 y la Asunción caen en domingo y no figuran.",
+  "dias": {
+    "2026-12-08": "La Puríssima",
+    "2026-12-25": "Navidad",
+    "2026-12-26": "Sant Esteve",
+    "2027-01-01": "Año Nuevo",
+    "2027-01-06": "Reyes",
+    "2027-03-26": "Viernes Santo",
+    "2027-03-29": "Lunes de Pascua",
+    "2027-05-01": "Fiesta del Trabajo",
+    "2027-05-17": "Segunda Pascua (local Barcelona)",
+    "2027-06-24": "Sant Joan",
+    "2027-09-11": "Diada de Catalunya",
+    "2027-09-24": "La Mercè (local Barcelona)",
+    "2027-10-12": "Fiesta Nacional",
+    "2027-11-01": "Todos los Santos",
+    "2027-12-06": "Día de la Constitución",
+    "2027-12-08": "La Puríssima",
+    "2027-12-25": "Navidad"
+  }
+}

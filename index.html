@@ -43,6 +43,7 @@ summary{cursor:pointer;font-weight:600}
 .cd.ext{box-shadow:inset 0 0 0 3px var(--ink)}
 .cd.hoy{outline:2px solid var(--ink);outline-offset:1px}
 .cd.sel{transform:scale(.9)}
+.cd.fes::before{content:"";position:absolute;top:0;left:0;border-style:solid;border-width:10px 10px 0 0;border-color:var(--bad) transparent transparent transparent;border-top-left-radius:8px}
 .cd.dat::after{content:"";position:absolute;bottom:4px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:currentColor}
 .cpan{margin-top:10px;font-size:.95rem}
 .cpan .bar{margin:8px 0 0}
@@ -58,6 +59,7 @@ summary{cursor:pointer;font-weight:600}
 <div class="seg" role="group" aria-label="Sentido"><button id="sSub">Subida</button><button id="sBaj">Bajada</button></div>
 <select id="dia" aria-label="Día"></select>
 <button id="cmp" aria-pressed="false">Comparar con otros días</button>
+<select id="fil" aria-label="Qué días comparar" hidden><option value="todos">Todos los días</option><option value="hab">Solo domingos/viernes habituales</option><option value="esp">Solo puentes y días añadidos</option></select>
 </div>
 <div id="out"></div>
 <p class="note" id="prog"></p>
@@ -66,7 +68,7 @@ summary{cursor:pointer;font-weight:600}
 <summary>Calendario de mediciones</summary>
 <div class="calnav"><button id="cPrev" aria-label="Mes anterior">‹</button><b id="cMes"></b><button id="cNext" aria-label="Mes siguiente">›</button></div>
 <div id="cGrid" class="cgrid"></div>
-<p class="note"><span class="sw" style="background:var(--ref)"></span> subida · <span class="sw" style="background:var(--road)"></span> bajada · borde grueso: añadido a mano · punto: ya hay mediciones. Los viernes (subida) y los domingos (bajada) se miden siempre.</p>
+<p class="note"><span class="sw" style="background:var(--ref)"></span> subida · <span class="sw" style="background:var(--road)"></span> bajada · borde grueso: añadido a mano · esquina roja: festivo oficial · punto: ya hay mediciones. Los viernes (subida) y los domingos (bajada) se miden siempre.</p>
 <div id="cPan" class="cpan"></div>
 <p class="note" id="cLis"></p>
 <p id="cMsg" role="status" class="note"></p>
@@ -94,7 +96,7 @@ function dur(m){m=Math.round(m);return m>=60?Math.floor(m/60)+' h '+pad(m%60)+' 
 function etq(x){var p=x.split('-');return new Date(+p[0],p[1]-1,+p[2]).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'short'})}
 function sinAc(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()}
 function parse(t){var r=[];t.trim().split(/\r?\n/).slice(1).forEach(function(l){var c=l.split(','),p=c[0].match(/^(\d{4}-\d\d-\d\d)[ T](\d\d):(\d\d)/);
-  if(p&&isFinite(+c[2]))r.push({d:p[1],t:+p[2]*60+ +p[3],se:c[1],m:+c[2],s:c[3]===''||c[3]===undefined?null:+c[3],ru:(c[5]||'').trim()})});return r}
+  if(p&&isFinite(+c[2]))r.push({d:p[1],t:+p[2]*60+ +p[3],se:c[1],m:+c[2],s:c[3]===''||c[3]===undefined?null:+c[3],ru:(c[5]||'').trim(),ti:(c[6]||'').trim()})});return r}
 function ejemplo(){var r=[],seed=7;function rnd(){seed=(seed*9301+49297)%233280;return seed/233280}
   ['subida','bajada'].forEach(function(se,k){for(var t=840;t<=1380;t+=15){var m=95+(k?60:40)*Math.exp(-Math.pow((t-(k?1110:1000))/60,2))+(rnd()-.5)*8;r.push({d:hoy(),t:t,se:se,m:Math.round(m*10)/10,s:92})}});return r}
 var FIJAS=[{dias:['viernes'],sentido:'subida'},{dias:['domingo'],sentido:'bajada'}];
@@ -106,10 +108,13 @@ function franjaHoy(){var h=hoy(),p=h.split('-'),dn=NOM[new Date(+p[0],p[1]-1,+p[
 function opciones(){var h=hoy(),s={};datos.forEach(function(x){if(x.se===sentido&&x.d!==h)s[x.d]=1});
   var ds=Object.keys(s).sort().reverse(),o='<option value="'+h+'">Hoy, '+etq(h)+'</option>';
   ds.forEach(function(x){o+='<option value="'+x+'">'+etq(x)+'</option>'});sel.innerHTML=o;sel.value=vista}
+var fil='todos';try{fil=localStorage.getItem('trafico:filtro')||'todos'}catch(e){}
+function esHab(x){var p=x.d.split('-'),w=new Date(+p[0],p[1]-1,+p[2]).getDay();return (x.se==='subida'&&w===5)||(x.se==='bajada'&&w===0)}
+function pasaFiltro(x){if(fil==='todos')return true;var t=x.ti||(esHab(x)?'fijo':'extra');if(t==='prueba')return false;return fil==='hab'?t==='fijo':t==='extra'}
 var comp=false;try{comp=localStorage.getItem('trafico:comparar')==='1'}catch(e){}
 function pct(a,p){a=a.slice().sort(function(x,y){return x-y});var i=(a.length-1)*p,lo=Math.floor(i),hi=Math.ceil(i);return a[lo]+(a[hi]-a[lo])*(i-lo)}
 function estad(){var g={},dias={};
-  datos.forEach(function(x){if(x.se!==sentido)return;var k=Math.round(x.t/15)*15;(g[k]=g[k]||{})[x.d]=x.m;(dias[x.d]=dias[x.d]||[]).push(x)});
+  datos.forEach(function(x){if(x.se!==sentido||!pasaFiltro(x))return;var k=Math.round(x.t/15)*15;(g[k]=g[k]||{})[x.d]=x.m;(dias[x.d]=dias[x.d]||[]).push(x)});
   var sl=Object.keys(g).map(Number).sort(function(a,b){return a-b}).map(function(k){var v=Object.keys(g[k]).map(function(d){return g[k][d]});
     return {t:k,n:v.length,med:pct(v,.5),p5:pct(v,.05),p25:pct(v,.25),p75:pct(v,.75),p90:pct(v,.9),p95:pct(v,.95)}});
   return {slots:sl,dias:dias}}
@@ -117,7 +122,7 @@ function tarde(sl,k){var r=null;sl.forEach(function(s){if(s.t+s[k]<=1440)r=s});r
 function ejeY(m){m=Math.round(m);var h=Math.floor(m/60),n=m%60;return h?(n?h+' h '+n:h+' h'):n+' min'}
 function pinta(){
   $('sSub').className=sentido==='subida'?'on':'';$('sBaj').className=sentido==='bajada'?'on':'';
-  $('cmp').className=comp?'on':'';$('cmp').setAttribute('aria-pressed',comp?'true':'false');
+  $('cmp').className=comp?'on':'';$('fil').hidden=!comp;$('fil').value=fil;$('cmp').setAttribute('aria-pressed',comp?'true':'false');
   $('ruta').textContent=sentido==='bajada'?cfg.veraneo+' → '+cfg.casa:cfg.casa+' → '+cfg.veraneo;
   opciones();
   $('prog').textContent=(demo?'Ejemplo con datos inventados. ':'')+'Se mide los viernes (subida) y los domingos (bajada), de 14:00 a 24:00.'+(extraDe(hoy())?' Hoy también, desde las '+extraDe(hoy()).desde+' ('+extraDe(hoy()).sentido+').':'');
@@ -162,7 +167,7 @@ function pinta(){
   var nota='';
   if(comp){var tm=tarde(sl,'med'),tb=tarde(sl,'p90'),nd=Object.keys(E.dias).length;
     cards+='<div class="stat"><span>Salir como muy tarde</span><b style="color:var(--ref)">'+(tm?hm(tm.t):'—')+'</b><span>'+(tm?'llegas sobre las '+hm(tm.t+tm.med):'no llegas antes de las 24:00')+'</span></div>';
-    nota='<p class="note"><span style="color:var(--road)">━</span> este día · <span style="color:var(--ref)">━</span> mediana de '+nd+(nd===1?' día':' días')+' · franja clara: 9 de cada 10 días · franja oscura: 5 de cada 10'
+    nota='<p class="note"><span style="color:var(--road)">━</span> este día · <span style="color:var(--ref)">━</span> mediana de '+nd+(nd===1?' día':' días')+(fil==='hab'?' habituales':fil==='esp'?' (puentes y añadidos)':'')+' · franja clara: 9 de cada 10 días · franja oscura: 5 de cada 10'
      +(bw?' · líneas finas: mejor día ('+etq(bw.b.d)+') y peor día ('+etq(bw.w.d)+')':'')+'.'
      +(tb&&tm&&tb.t<tm.t?' En un día malo (1 de cada 10), sal antes de las '+hm(tb.t)+'.':'')+'</p>'}
   var esc=function(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')},otras={};
@@ -191,7 +196,7 @@ function guarda(){escribe(nueva(),'Guardado. Se aplica en la próxima medición.
 function hoyOn(){var n=nueva(),f=hoy();n.dias_extra=n.dias_extra.filter(function(x){return x.fecha!==f}).concat([{fecha:f,sentido:$('hs').value,desde:ahoraHM()}]);
   escribe(n,'Listo: medirá hoy desde ahora hasta las 24:00, en la próxima medición programada (cada 15 minutos).')}
 function hoyOff(){var n=nueva(),f=hoy();n.dias_extra=n.dias_extra.filter(function(x){return x.fecha!==f});escribe(n,'Parado: hoy solo se mide en el horario fijo.')}
-var cm=null,selDia='',MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+var fes={},cm=null,selDia='',MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function fmtF(y,m,d){return y+'-'+pad(m+1)+'-'+pad(d)}
 function corto(f){var p=f.split('-');return new Date(+p[0],p[1]-1,+p[2]).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}
 function fijo(f){var p=f.split('-'),w=new Date(+p[0],p[1]-1,+p[2]).getDay();return w===5?'subida':w===0?'bajada':null}
@@ -203,13 +208,14 @@ function calendario(){
   ['L','M','X','J','V','S','D'].forEach(function(x){g+='<span class="dw">'+x+'</span>'});
   for(i=0;i<off;i++)g+='<span></span>';
   for(d=1;d<=nd;d++){var f=fmtF(cm.y,cm.m,d),ex=extraDe(f),se=ex?ex.sentido:fijo(f);
-    g+='<button class="cd'+(se==='subida'?' sub':se==='bajada'?' baj':'')+(ex?' ext':'')+(f===h?' hoy':'')+(dd[f]?' dat':'')+(f===selDia?' sel':'')+'" data-f="'+f+'" aria-label="'+etq(f)+(se?', '+se:'')+'">'+d+'</button>'}
+    g+='<button class="cd'+(fes[f]?' fes':'')+(se==='subida'?' sub':se==='bajada'?' baj':'')+(ex?' ext':'')+(f===h?' hoy':'')+(dd[f]?' dat':'')+(f===selDia?' sel':'')+'" data-f="'+f+'" aria-label="'+etq(f)+(fes[f]?', festivo: '+fes[f]:'')+(se?', '+se:'')+'">'+d+'</button>'}
   $('cGrid').innerHTML=g;panelDia();
   var e=extras().filter(function(x){return x.fecha>=h}).sort(function(a,b){return a.fecha<b.fecha?-1:1});
   $('cLis').textContent=e.length?'Días añadidos: '+e.map(function(x){return corto(x.fecha)+' ('+x.sentido+', desde '+x.desde+')'}).join('; ')+'.':'No hay días añadidos a mano.'}
 function panelDia(){var p=$('cPan');
   if(!selDia){p.innerHTML='';return}
   var h=hoy(),ex=extraDe(selDia),fx=fijo(selDia),pas=selDia<h,dd=conDatos(),t='<b>'+etq(selDia)+'</b><br>';
+  if(fes[selDia])t+='<span style="color:var(--bad)">Festivo: '+fes[selDia]+'.</span> ';
   t+=ex?'Añadido a mano: '+ex.sentido+', desde las '+ex.desde+'.':fx?'Horario fijo: '+fx+', de 14:00 a 24:00.':'Sin medición programada.';
   if(dd[selDia])t+=' Hay mediciones guardadas.';
   t+='<div class="bar">';
@@ -235,12 +241,15 @@ $('sSub').onclick=function(){sentido='subida';vista=hoy();pinta()};
 $('sBaj').onclick=function(){sentido='bajada';vista=hoy();pinta()};
 sel.onchange=function(){vista=sel.value;pinta()};
 var rz;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){if(datos.length)pinta()},150)});
+$('fil').onchange=function(){fil=$('fil').value;try{localStorage.setItem('trafico:filtro',fil)}catch(e){}pinta()};
 $('cmp').onclick=function(){comp=!comp;try{localStorage.setItem('trafico:comparar',comp?'1':'0')}catch(e){}pinta()};
 $('guardar').onclick=guarda;$('hoyOn').onclick=hoyOn;$('hoyOff').onclick=hoyOff;
 var nc='?'+Date.now();
 fetch('config.json'+nc).then(function(x){return x.json()}).then(function(c){cfg=c}).catch(function(){})
 .then(function(){return fetch('data.csv'+nc)}).then(function(x){if(!x.ok)throw 0;return x.text()}).then(function(t){datos=parse(t)})
-.catch(function(){demo=true;datos=ejemplo()}).then(arranca);
+.catch(function(){demo=true;datos=ejemplo()})
+.then(function(){return fetch('festivos.json'+nc)}).then(function(x){return x.ok?x.json():{}}).then(function(j){fes=j.dias||{}}).catch(function(){})
+.then(arranca);
 </script>
 </body>
 </html>
