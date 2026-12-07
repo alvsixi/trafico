@@ -12,6 +12,11 @@
       "fecha": "2026-12-08",
       "sentido": "bajada",
       "desde": "10:00"
+    },
+    {
+      "fecha": "2027-03-29",
+      "sentido": "bajada",
+      "desde": "10:00"
     }
   ]
 }
