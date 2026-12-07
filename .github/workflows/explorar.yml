@@ -1,0 +1,22 @@
+name: Explorar rutas
+
+on:
+  workflow_dispatch:
+    inputs:
+      sentido:
+        description: "Sentido de la prueba"
+        type: choice
+        options: [bajada, subida]
+        default: bajada
+
+jobs:
+  explorar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Explorar
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+          SENTIDO: ${{ inputs.sentido }}
+        run: python3 explorar.py
