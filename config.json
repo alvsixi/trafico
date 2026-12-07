@@ -14,6 +14,11 @@
       "desde": "10:00"
     },
     {
+      "fecha": "2027-03-25",
+      "sentido": "subida",
+      "desde": "10:00"
+    },
+    {
       "fecha": "2027-03-29",
       "sentido": "bajada",
       "desde": "10:00"
