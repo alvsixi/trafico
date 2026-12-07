@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tiempo de viaje</title>
 <style>
-:root{--bg:#eef1f3;--card:#fff;--ink:#1b2328;--mute:#66737b;--line:#d5dce0;--road:#e0a100;--free:#2f8f6b;--bad:#c8402f;--ref:#3b6ea8;--alt:#8a4fc0;
+:root{--bg:#eef1f3;--card:#fff;--ink:#1b2328;--mute:#66737b;--line:#d5dce0;--road:#e0a100;--free:#2f8f6b;--bad:#c8402f;--ref:#3b6ea8;--onref:#fff;--alt:#8a4fc0;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#12171a;--card:#1b2227;--ink:#e8edf0;--mute:#8b989f;--line:#2e383e;--road:#f2b705;--free:#4cc29a;--bad:#ee6a57;--ref:#6fa0dc;--alt:#b98cf0;color-scheme:dark}}
+@media (prefers-color-scheme:dark){:root{--bg:#12171a;--card:#1b2227;--ink:#e8edf0;--mute:#8b989f;--line:#2e383e;--road:#f2b705;--free:#4cc29a;--bad:#ee6a57;--ref:#6fa0dc;--onref:#0f1418;--alt:#b98cf0;color-scheme:dark}}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
@@ -34,6 +34,19 @@ details{margin-top:18px;background:var(--card);border:1px solid var(--line);bord
 summary{cursor:pointer;font-weight:600}
 .f{display:grid;gap:4px;margin:10px 0;font-size:.85rem;color:var(--mute)}
 .f input,.f select{width:100%;font-size:1rem}
+.calnav{display:flex;justify-content:space-between;align-items:center;margin:10px 0}
+.cgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cgrid .dw{text-align:center;font-size:.75rem;color:var(--mute)}
+.cd{aspect-ratio:1;padding:0;border-radius:8px;position:relative;font-size:.9rem;background:var(--card)}
+.cd.sub{background:var(--ref);color:var(--onref);border-color:var(--ref)}
+.cd.baj{background:var(--road);color:#1b2328;border-color:var(--road)}
+.cd.ext{box-shadow:inset 0 0 0 3px var(--ink)}
+.cd.hoy{outline:2px solid var(--ink);outline-offset:1px}
+.cd.sel{transform:scale(.9)}
+.cd.dat::after{content:"";position:absolute;bottom:4px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:currentColor}
+.cpan{margin-top:10px;font-size:.95rem}
+.cpan .bar{margin:8px 0 0}
+.sw{display:inline-block;width:.8em;height:.8em;border-radius:2px;vertical-align:-1px}
 #msg{margin:8px 0 0;font-size:.9rem}
 </style>
 </head>
@@ -49,6 +62,15 @@ summary{cursor:pointer;font-weight:600}
 <div id="out"></div>
 <p class="note" id="prog"></p>
 
+<details id="cal">
+<summary>Calendario de mediciones</summary>
+<div class="calnav"><button id="cPrev" aria-label="Mes anterior">‹</button><b id="cMes"></b><button id="cNext" aria-label="Mes siguiente">›</button></div>
+<div id="cGrid" class="cgrid"></div>
+<p class="note"><span class="sw" style="background:var(--ref)"></span> subida · <span class="sw" style="background:var(--road)"></span> bajada · borde grueso: añadido a mano · punto: ya hay mediciones. Los viernes (subida) y los domingos (bajada) se miden siempre.</p>
+<div id="cPan" class="cpan"></div>
+<p class="note" id="cLis"></p>
+<p id="cMsg" role="status" class="note"></p>
+</details>
 <details id="aj">
 <summary>Ajustes</summary>
 <div class="f"><label for="casa">Casa</label><input id="casa" placeholder="Barcelona"></div>
@@ -76,8 +98,10 @@ function parse(t){var r=[];t.trim().split(/\r?\n/).slice(1).forEach(function(l){
 function ejemplo(){var r=[],seed=7;function rnd(){seed=(seed*9301+49297)%233280;return seed/233280}
   ['subida','bajada'].forEach(function(se,k){for(var t=840;t<=1380;t+=15){var m=95+(k?60:40)*Math.exp(-Math.pow((t-(k?1110:1000))/60,2))+(rnd()-.5)*8;r.push({d:hoy(),t:t,se:se,m:Math.round(m*10)/10,s:92})}});return r}
 var FIJAS=[{dias:['viernes'],sentido:'subida'},{dias:['domingo'],sentido:'bajada'}];
+function extras(){var e=(cfg.dias_extra||[]).slice();if(cfg.hoy&&cfg.hoy.fecha&&!e.some(function(x){return x.fecha===cfg.hoy.fecha}))e.push(cfg.hoy);return e}
+function extraDe(f){var e=extras();for(var i=0;i<e.length;i++)if(e[i].fecha===f)return e[i];return null}
 function franjaHoy(){var h=hoy(),p=h.split('-'),dn=NOM[new Date(+p[0],p[1]-1,+p[2]).getDay()];
-  if(cfg.hoy&&cfg.hoy.fecha===h)return cfg.hoy;
+  var xe=extraDe(h);if(xe)return xe;
   for(var i=0;i<FIJAS.length;i++)if(FIJAS[i].dias.indexOf(dn)>=0)return FIJAS[i];return null}
 function opciones(){var h=hoy(),s={};datos.forEach(function(x){if(x.se===sentido&&x.d!==h)s[x.d]=1});
   var ds=Object.keys(s).sort().reverse(),o='<option value="'+h+'">Hoy, '+etq(h)+'</option>';
@@ -96,7 +120,7 @@ function pinta(){
   $('cmp').className=comp?'on':'';$('cmp').setAttribute('aria-pressed',comp?'true':'false');
   $('ruta').textContent=sentido==='bajada'?cfg.veraneo+' → '+cfg.casa:cfg.casa+' → '+cfg.veraneo;
   opciones();
-  $('prog').textContent=(demo?'Ejemplo con datos inventados. ':'')+'Se mide los viernes (subida) y los domingos (bajada), de 14:00 a 24:00.'+(cfg.hoy&&cfg.hoy.fecha===hoy()?' Hoy también, desde las '+cfg.hoy.desde+' ('+cfg.hoy.sentido+').':'');
+  $('prog').textContent=(demo?'Ejemplo con datos inventados. ':'')+'Se mide los viernes (subida) y los domingos (bajada), de 14:00 a 24:00.'+(extraDe(hoy())?' Hoy también, desde las '+extraDe(hoy()).desde+' ('+extraDe(hoy()).sentido+').':'');
   var r=datos.filter(function(x){return x.d===vista&&x.se===sentido}).sort(function(a,b){return a.t-b.t});
   if(!r.length){out.innerHTML='<div class="empty">No hay mediciones de '+sentido+' para este día todavía.</div>';return}
   var mn=r[0],mx=r[0];r.forEach(function(x){if(x.m<mn.m)mn=x;if(x.m>mx.m)mx=x});
@@ -147,10 +171,10 @@ function pinta(){
   out.innerHTML='<div class="stats">'+cards+'</div>'
    +'<div class="chart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Minutos de trayecto según la hora de salida">'+g+'</svg></div>'+n2+nota}
 function ahoraHM(){var n=new Date();return pad(n.getHours())+':'+pad(n.getMinutes())}
-function estadoHoy(){var a=cfg.hoy&&cfg.hoy.fecha===hoy();$('hoyEst').textContent=a?'Midiendo hoy desde las '+cfg.hoy.desde+' ('+cfg.hoy.sentido+') hasta las 24:00.':'Hoy no hay medición extra.'}
+function estadoHoy(){var a=extraDe(hoy());$('hoyEst').textContent=a?'Midiendo hoy desde las '+a.desde+' ('+a.sentido+') hasta las 24:00.':'Hoy no hay medición extra.'}
 function ajustes(){$('casa').value=cfg.casa;$('ver').value=cfg.veraneo;
   try{$('tok').value=localStorage.getItem('trafico:token')||''}catch(e){}estadoHoy()}
-function msg(t,mal){var m=$('msg');m.textContent=t;m.style.color=mal?'var(--bad)':'var(--free)'}
+function msg(t,mal){['msg','cMsg'].forEach(function(i){var m=$(i);if(m){m.textContent=t;m.style.color=mal?'var(--bad)':'var(--free)'}})}
 function escribe(n,ok){
   var tok=$('tok').value.trim(),o=location.hostname.split('.')[0],r=location.pathname.split('/')[1];
   if(!/github\.io$/.test(location.hostname)||!r){msg('Solo se puede guardar desde la página publicada en GitHub Pages.',1);return}
@@ -160,18 +184,53 @@ function escribe(n,ok){
   msg('Guardando…');
   fetch(u,{headers:h}).then(function(x){return x.ok?x.json():{}}).then(function(j){
     return fetch(u,{method:'PUT',headers:h,body:JSON.stringify({message:'ajustes',sha:j.sha,content:btoa(unescape(encodeURIComponent(JSON.stringify(n,null,2)+'\n')))})})})
-  .then(function(x){if(!x.ok)throw new Error(x.status);cfg=n;msg(ok);pinta();estadoHoy()})
+  .then(function(x){if(!x.ok)throw new Error(x.status);cfg=n;msg(ok);pinta();estadoHoy();calendario()})
   .catch(function(e){msg('No se pudo guardar ('+e.message+'). Revisa la clave y sus permisos.',1)})}
-function nueva(){var n={};Object.keys(cfg).forEach(function(k){n[k]=cfg[k]});n.casa=$('casa').value.trim()||cfg.casa;n.veraneo=$('ver').value.trim()||cfg.veraneo;n.zona=cfg.zona||'Europe/Madrid';n.hoy=cfg.hoy||null;delete n.franjas;return n}
+function nueva(){var n={};Object.keys(cfg).forEach(function(k){n[k]=cfg[k]});n.casa=$('casa').value.trim()||cfg.casa;n.veraneo=$('ver').value.trim()||cfg.veraneo;n.zona=cfg.zona||'Europe/Madrid';delete n.franjas;delete n.hoy;n.dias_extra=extras().filter(function(x){return x.fecha>=hoy()});return n}
 function guarda(){escribe(nueva(),'Guardado. Se aplica en la próxima medición.')}
-function hoyOn(){var n=nueva();n.hoy={fecha:hoy(),sentido:$('hs').value,desde:ahoraHM()};
+function hoyOn(){var n=nueva(),f=hoy();n.dias_extra=n.dias_extra.filter(function(x){return x.fecha!==f}).concat([{fecha:f,sentido:$('hs').value,desde:ahoraHM()}]);
   escribe(n,'Listo: medirá hoy desde ahora hasta las 24:00, en la próxima medición programada (cada 15 minutos).')}
-function hoyOff(){var n=nueva();n.hoy=null;escribe(n,'Parado: hoy solo se mide en el horario fijo.')}
+function hoyOff(){var n=nueva(),f=hoy();n.dias_extra=n.dias_extra.filter(function(x){return x.fecha!==f});escribe(n,'Parado: hoy solo se mide en el horario fijo.')}
+var cm=null,selDia='',MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function fmtF(y,m,d){return y+'-'+pad(m+1)+'-'+pad(d)}
+function corto(f){var p=f.split('-');return new Date(+p[0],p[1]-1,+p[2]).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}
+function fijo(f){var p=f.split('-'),w=new Date(+p[0],p[1]-1,+p[2]).getDay();return w===5?'subida':w===0?'bajada':null}
+function conDatos(){var s={};datos.forEach(function(x){s[x.d]=x.se});return s}
+function calendario(){
+  var now=new Date(),i,d,g='';if(!cm)cm={y:now.getFullYear(),m:now.getMonth()};
+  $('cMes').textContent=MES[cm.m]+' '+cm.y;
+  var off=(new Date(cm.y,cm.m,1).getDay()+6)%7,nd=new Date(cm.y,cm.m+1,0).getDate(),dd=conDatos(),h=hoy();
+  ['L','M','X','J','V','S','D'].forEach(function(x){g+='<span class="dw">'+x+'</span>'});
+  for(i=0;i<off;i++)g+='<span></span>';
+  for(d=1;d<=nd;d++){var f=fmtF(cm.y,cm.m,d),ex=extraDe(f),se=ex?ex.sentido:fijo(f);
+    g+='<button class="cd'+(se==='subida'?' sub':se==='bajada'?' baj':'')+(ex?' ext':'')+(f===h?' hoy':'')+(dd[f]?' dat':'')+(f===selDia?' sel':'')+'" data-f="'+f+'" aria-label="'+etq(f)+(se?', '+se:'')+'">'+d+'</button>'}
+  $('cGrid').innerHTML=g;panelDia();
+  var e=extras().filter(function(x){return x.fecha>=h}).sort(function(a,b){return a.fecha<b.fecha?-1:1});
+  $('cLis').textContent=e.length?'Días añadidos: '+e.map(function(x){return corto(x.fecha)+' ('+x.sentido+', desde '+x.desde+')'}).join('; ')+'.':'No hay días añadidos a mano.'}
+function panelDia(){var p=$('cPan');
+  if(!selDia){p.innerHTML='';return}
+  var h=hoy(),ex=extraDe(selDia),fx=fijo(selDia),pas=selDia<h,dd=conDatos(),t='<b>'+etq(selDia)+'</b><br>';
+  t+=ex?'Añadido a mano: '+ex.sentido+', desde las '+ex.desde+'.':fx?'Horario fijo: '+fx+', de 14:00 a 24:00.':'Sin medición programada.';
+  if(dd[selDia])t+=' Hay mediciones guardadas.';
+  t+='<div class="bar">';
+  if(dd[selDia])t+='<button id="pVer">Ver gráfica</button>';
+  if(!pas&&ex)t+='<button id="pQuita">Quitar</button>';
+  if(!pas&&!ex)t+='<select id="pSe" aria-label="Sentido"><option value="bajada">Bajada</option><option value="subida">Subida</option></select><input id="pDe" type="time" value="'+(selDia===h?ahoraHM():'10:00')+'" aria-label="Desde"><button id="pAdd" class="main">'+(fx?'Cambiar este día':'Añadir')+'</button>';
+  p.innerHTML=t+'</div>';
+  var b;
+  if(b=$('pVer'))b.onclick=function(){vista=selDia;sentido=dd[selDia]||sentido;pinta();window.scrollTo(0,0)};
+  if(b=$('pQuita'))b.onclick=function(){var n=nueva();n.dias_extra=n.dias_extra.filter(function(x){return x.fecha!==selDia});escribe(n,'Quitado: '+corto(selDia)+'.')};
+  if(b=$('pAdd'))b.onclick=function(){var de=$('pDe').value,se=$('pSe').value,f=selDia;if(!/^\d\d:\d\d$/.test(de)){msg('Pon una hora válida.',1);return}
+    var n=nueva();n.dias_extra=n.dias_extra.filter(function(x){return x.fecha!==f}).concat([{fecha:f,sentido:se,desde:de}]).sort(function(a,b){return a.fecha<b.fecha?-1:1});
+    escribe(n,'Añadido: '+corto(f)+' ('+se+', desde '+de+').')}}
+$('cGrid').onclick=function(e){var b=e.target.closest('button');if(b){selDia=b.getAttribute('data-f');calendario()}};
+$('cPrev').onclick=function(){cm.m--;if(cm.m<0){cm.m=11;cm.y--}calendario()};
+$('cNext').onclick=function(){cm.m++;if(cm.m>11){cm.m=0;cm.y++}calendario()};
 function arranca(){
   vista=hoy();var f=franjaHoy();
   var hd=datos.filter(function(x){return x.d===vista});
   if(f&&f.sentido)sentido=f.sentido;else if(hd.length)sentido=hd[hd.length-1].se||sentido;else if(datos.length)sentido=datos[datos.length-1].se||sentido;
-  ajustes();pinta()}
+  selDia=hoy();ajustes();pinta();calendario()}
 $('sSub').onclick=function(){sentido='subida';vista=hoy();pinta()};
 $('sBaj').onclick=function(){sentido='bajada';vista=hoy();pinta()};
 sel.onchange=function(){vista=sel.value;pinta()};

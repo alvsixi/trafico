@@ -32,8 +32,11 @@ def franja_activa(cfg, ahora):
     """Devuelve la franja que toca ahora (horario fijo o petición de 'medir hoy'), o None."""
     dia, fecha = DIAS[ahora.weekday()], ahora.strftime("%Y-%m-%d")
     t = ahora.hour * 60 + ahora.minute
-    # Petición puntual desde la página: solo vale el mismo día en que se pidió, hasta las 24:00.
-    hoy = cfg.get("hoy")
+    # Días añadidos a mano desde la página (calendario): solo valen el mismo día, hasta las 24:00.
+    for e in cfg.get("dias_extra", []):
+        if e.get("fecha") == fecha and t >= minutos(e.get("desde", "00:00")):
+            return {"sentido": e.get("sentido", "bajada")}
+    hoy = cfg.get("hoy")  # formato antiguo de "medir hoy"
     if hoy and hoy.get("fecha") == fecha and t >= minutos(hoy.get("desde", "00:00")):
         return {"sentido": hoy.get("sentido", "bajada")}
     for f in FRANJAS:
@@ -116,10 +119,11 @@ def main():
     ruta = RAIZ / "data.csv"
     CAB = "fecha_hora,sentido,minutos,minutos_sin_trafico,km,ruta"
     nuevo = not ruta.exists() or ruta.stat().st_size == 0  # sin cabecera si el archivo está vacío
-    if not nuevo:  # migra la cabecera antigua (5 columnas) a la nueva
-        t = ruta.read_text(encoding="utf-8")
-        if t.startswith("fecha_hora,sentido,minutos,minutos_sin_trafico,km\n"):
-            ruta.write_text(CAB + "\n" + t.split("\n", 1)[1], encoding="utf-8")
+    if not nuevo:  # si la cabecera es antigua (sin columna ruta), la ampliamos; también arregla finales de línea de Windows
+        t = ruta.read_text(encoding="utf-8").replace("\r\n", "\n")
+        cab, _, resto = t.partition("\n")
+        if "ruta" not in cab and cab.count(",") == 4:
+            ruta.write_text(CAB + "\n" + resto, encoding="utf-8")
     with open(ruta, "a", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         if nuevo:
