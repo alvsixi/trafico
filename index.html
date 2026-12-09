@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Quan Surto?</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Quan Surto?">
+<meta property="og:title" content="Quan Surto?">
+<meta property="og:description" content="Mira cuánto se tarda según la hora de salida.">
+<meta property="og:image" content="https://alvsixi.github.io/trafico/icon-512.png">
 <meta name="description" content="Cuánto se tarda según la hora de salida entre Barcelona y las zonas de fin de semana.">
 <style>
 :root{--bg:#eef1f3;--card:#fff;--ink:#1b2328;--mute:#66737b;--line:#d5dce0;--road:#e0a100;--free:#2f8f6b;--bad:#c8402f;--ref:#3b6ea8;--onref:#fff;--alt:#8a4fc0;
@@ -69,6 +76,8 @@ summary{cursor:pointer;font-weight:600}
 <select id="fil" aria-label="Qué días comparar" hidden><option value="todos">Todos los días</option><option value="hab">Solo domingos/viernes habituales</option><option value="esp">Solo puentes y días añadidos</option></select>
 </div>
 <div id="out"></div>
+<div class="bar" style="margin-top:12px"><button id="comp" class="main">📤 Enviar a un amigo</button><button id="inst">📲 Añadir al móvil</button></div>
+<p class="note" id="aviso" role="status"></p>
 <p class="note" id="prog"></p>
 
 <details id="cal">
@@ -256,9 +265,9 @@ function panelDia(){var p=$('cPan');
   if(dd[selDia])t+=' Hay mediciones guardadas.';
   t+='<div class="bar">';
   if(dd[selDia])t+='<button id="pVer">Ver gráfica</button>';
-  if(esDev()&&!pas&&ex)t+='<button id="pQuita">Quitar</button>';
-  if(esDev()&&!pas&&!ex)t+='<select id="pSe" aria-label="Sentido"><option value="bajada">Bajada</option><option value="subida">Subida</option></select><input id="pDe" type="time" value="'+(selDia===h?ahoraHM():'10:00')+'" aria-label="Desde"><button id="pAdd" class="main">'+(fx?'Cambiar este día':'Añadir')+'</button>';
-  p.innerHTML=t+'</div>';
+  if(esDev()&&!pas&&ex)t+='<button id="pQuita">Quitar (solo desarrollador)</button>';
+  if(esDev()&&!pas&&!ex)t+='<select id="pSe" aria-label="Sentido"><option value="bajada">Bajada</option><option value="subida">Subida</option></select><input id="pDe" type="time" value="'+(selDia===h?ahoraHM():'10:00')+'" aria-label="Desde"><button id="pAdd" class="main">'+(fx?'Cambiar este día':'Añadir')+' (solo desarrollador)</button>';
+  p.innerHTML=t+'</div>'+(!esDev()&&!pas?'<p class="note">🔒 Solo el desarrollador puede añadir o cambiar días.</p>':'');
   var b;
   if(b=$('pVer'))b.onclick=function(){vista=selDia;sentido=dd[selDia]||sentido;pinta();window.scrollTo(0,0)};
   if(b=$('pQuita'))b.onclick=function(){var n=nueva();n.dias_extra=n.dias_extra.filter(function(x){return x.fecha!==selDia});escribe(n,'Quitado: '+corto(selDia)+'.')};
@@ -269,6 +278,7 @@ $('cGrid').onclick=function(e){var b=e.target.closest('button');if(b){selDia=b.g
 $('cPrev').onclick=function(){cm.m--;if(cm.m<0){cm.m=11;cm.y--}calendario()};
 $('cNext').onclick=function(){cm.m++;if(cm.m>11){cm.m=0;cm.y++}calendario()};
 function arranca(){
+  var hz=location.hash.slice(1);if(zonas().some(function(z){return z.id===hz})){try{if(!localStorage.getItem('trafico:zona'))localStorage.setItem('trafico:zona',hz)}catch(e){}zonaSel=hz}
   rellenaZonas();vista=hoy();var f=franjaHoy();
   var dz=datosZ(),hd=dz.filter(function(x){return x.d===vista});
   if(f&&f.sentido)sentido=f.sentido;else if(hd.length)sentido=hd[hd.length-1].se||sentido;else if(dz.length)sentido=dz[dz.length-1].se||sentido;
@@ -277,11 +287,20 @@ $('sSub').onclick=function(){sentido='subida';vista=porDefecto();pinta()};
 $('sBaj').onclick=function(){sentido='bajada';vista=porDefecto();pinta()};
 sel.onchange=function(){vista=sel.value;pinta()};
 var rz;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){if(datos.length)pinta()},150)});
-$('zona').onchange=function(){zonaSel=$('zona').value;try{localStorage.setItem('trafico:zona',zonaSel)}catch(e){}vista=porDefecto();pinta()};
+$('zona').onchange=function(){zonaSel=$('zona').value;history.replaceState(null,'',location.pathname);try{localStorage.setItem('trafico:zona',zonaSel)}catch(e){}vista=porDefecto();pinta()};
 $('fil').onchange=function(){fil=$('fil').value;try{localStorage.setItem('trafico:filtro',fil)}catch(e){}pinta()};
 $('cmp').onclick=function(){comp=!comp;try{localStorage.setItem('trafico:comparar',comp?'1':'0')}catch(e){}pinta()};
 $('dev').onclick=function(){devAbierto=true;verDev();$('aj').open=true;calendario()};
 $('guardar').onclick=guarda;$('hoyOn').onclick=hoyOn;$('hoyOff').onclick=hoyOff;
+function aviso(t){$('aviso').textContent=t}
+$('comp').onclick=function(){var z=zonaObj(),u=location.origin+location.pathname+'#'+z.id,t='Quan Surto? Mira cuánto se tarda según la hora de salida: '+z.nombre;
+  if(navigator.share){navigator.share({title:'Quan Surto?',text:t,url:u}).catch(function(){})}
+  else window.open('https://wa.me/?text='+encodeURIComponent(t+' '+u),'_blank')};
+var pr=null,app=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;$('inst').hidden=!!app;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pr=e});
+window.addEventListener('appinstalled',function(){$('inst').hidden=true;aviso('Añadida a tu móvil.')});
+$('inst').onclick=function(){if(pr){pr.prompt();pr=null;return}
+  aviso(/iPhone|iPad|iPod/.test(navigator.userAgent)?'En iPhone: pulsa el botón Compartir del navegador y elige «Añadir a pantalla de inicio».':'Abre el menú del navegador (⋮) y elige «Añadir a pantalla de inicio» o «Instalar app».')};
 var nc='?'+Date.now();
 fetch('config.json'+nc).then(function(x){return x.json()}).then(function(c){cfg=c}).catch(function(){})
 .then(function(){return fetch('data.csv'+nc)}).then(function(x){if(!x.ok)throw 0;return x.text()}).then(function(t){datos=parse(t)})
