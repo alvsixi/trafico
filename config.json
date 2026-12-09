@@ -21,6 +21,31 @@
       "id": "costa-daurada",
       "nombre": "Costa Daurada (Calafat)",
       "origen": "Calafat, l'Ametlla de Mar, Tarragona"
+    },
+    {
+      "id": "calafell",
+      "nombre": "Costa Daurada (Calafell)",
+      "origen": "Calafell, Tarragona"
+    },
+    {
+      "id": "sitges",
+      "nombre": "Sitges",
+      "origen": "Sitges, Barcelona"
+    },
+    {
+      "id": "palafrugell",
+      "nombre": "Costa Brava (Palafrugell)",
+      "origen": "Palafrugell, Girona"
+    },
+    {
+      "id": "camprodon",
+      "nombre": "Ripollès (Camprodon)",
+      "origen": "Camprodon, Girona"
+    },
+    {
+      "id": "vielha",
+      "nombre": "Val d'Aran (Vielha)",
+      "origen": "Vielha, Lleida"
     }
   ],
   "dias_extra": [
@@ -89,5 +114,5 @@
       "sentido": "bajada",
       "desde": "10:00"
     }
-]
+  ]
 }

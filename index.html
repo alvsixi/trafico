@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Tiempo de viaje</title>
+<title>Quan Surto?</title>
+<meta name="description" content="Cuánto se tarda según la hora de salida entre Barcelona y las zonas de fin de semana.">
 <style>
 :root{--bg:#eef1f3;--card:#fff;--ink:#1b2328;--mute:#66737b;--line:#d5dce0;--road:#e0a100;--free:#2f8f6b;--bad:#c8402f;--ref:#3b6ea8;--onref:#fff;--alt:#8a4fc0;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
@@ -50,11 +51,15 @@ summary{cursor:pointer;font-weight:600}
 .cpan .bar{margin:8px 0 0}
 .sw{display:inline-block;width:.8em;height:.8em;border-radius:2px;vertical-align:-1px}
 #msg{margin:8px 0 0;font-size:.9rem}
+.pie{margin-top:22px;text-align:center}
+.pie a.btn{display:inline-block;padding:10px 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-decoration:none}
+.pie .lk{background:none;border:0;color:var(--mute);font-size:.85rem;text-decoration:underline}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-<h1>Tiempo de viaje</h1>
+<h1>Quan Surto?</h1>
 <div class="bar"><select id="zona" class="zsel" aria-label="Zona"></select></div>
 <p class="ruta" id="ruta">&nbsp;</p>
 <div class="bar">
@@ -75,8 +80,9 @@ summary{cursor:pointer;font-weight:600}
 <p class="note" id="cLis"></p>
 <p id="cMsg" role="status" class="note"></p>
 </details>
-<details id="aj">
-<summary>Ajustes</summary>
+<details id="aj" hidden>
+<summary>Ajustes (solo desarrollador)</summary>
+<p class="note">Esta sección es del desarrollador de la app. Sin su clave no se puede guardar nada.</p>
 <div class="f"><label for="dest">Destino común (Barcelona)</label><input id="dest" placeholder="Muntaner con General Mitre, Barcelona"></div>
 <div id="zset"></div>
 <div class="f"><label for="tok">Clave de GitHub (solo en este móvil, para guardar cambios)</label><input id="tok" type="password" autocomplete="off" placeholder="github_pat_..."></div>
@@ -86,6 +92,11 @@ summary{cursor:pointer;font-weight:600}
 <p id="hoyEst" class="note"></p>
 <p id="msg" role="status"></p>
 </details>
+<div class="pie">
+<a class="btn" href="https://docs.google.com/forms/d/e/1FAIpQLSe5v1KfPJ_-lcJwktFakQekbk2eodOejUQ8ce3JznPfE7xiHw/viewform" target="_blank" rel="noopener">💬 Danos tu opinión</a>
+<p class="note">Tiempos calculados con Google Maps.</p>
+<button id="dev" class="lk">🔒 Acceso desarrollador</button>
+</div>
 </main>
 <script>
 var $=function(i){return document.getElementById(i)},out=$('out'),sel=$('dia');
@@ -104,7 +115,13 @@ function dur(m){m=Math.round(m);return m>=60?Math.floor(m/60)+' h '+pad(m%60)+' 
 function etq(x){var p=x.split('-');return new Date(+p[0],p[1]-1,+p[2]).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'short'})}
 function sinAc(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()}
 function parse(t){var r=[];t.trim().split(/\r?\n/).slice(1).forEach(function(l){var c=l.split(','),p=c[0].match(/^(\d{4}-\d\d-\d\d)[ T](\d\d):(\d\d)/);
-  if(p&&isFinite(+c[2]))r.push({d:p[1],t:+p[2]*60+ +p[3],se:c[1],m:+c[2],s:c[3]===''||c[3]===undefined?null:+c[3],ru:(c[5]||'').trim(),ti:(c[6]||'').trim(),zo:(c[7]||'').trim()||'cerdanya'})});return r}
+  if(p&&isFinite(+c[2])&&(c[6]||'').trim()!=='prueba')r.push({d:p[1],t:+p[2]*60+ +p[3],se:c[1],m:+c[2],s:c[3]===''||c[3]===undefined?null:+c[3],ru:(c[5]||'').trim(),ti:(c[6]||'').trim(),zo:(c[7]||'').trim()||'cerdanya'})});return r}
+var devAbierto=false;
+function esDev(){var t='';try{t=localStorage.getItem('trafico:token')||''}catch(e){}return devAbierto||!!t}
+function verDev(){$('aj').hidden=!esDev();$('dev').hidden=esDev()}
+function porDefecto(){var h=hoy(),ds=datosZ().filter(function(x){return x.se===sentido}).map(function(x){return x.d}).sort();
+  return ds.indexOf(h)>=0||!ds.length?h:ds[ds.length-1]}
+function claveRuta(t){var c=t.match(/[A-Z]{1,2}-\d+/g);return c?c.sort().join(' + '):t}
 function ejemplo(){var r=[],seed=7;function rnd(){seed=(seed*9301+49297)%233280;return seed/233280}
   ['subida','bajada'].forEach(function(se,k){for(var t=840;t<=1380;t+=15){var m=95+(k?60:40)*Math.exp(-Math.pow((t-(k?1110:1000))/60,2))+(rnd()-.5)*8;r.push({zo:'cerdanya',d:hoy(),t:t,se:se,m:Math.round(m*10)/10,s:92})}});return r}
 var FIJAS=[{dias:['viernes'],sentido:'subida'},{dias:['domingo'],sentido:'bajada'}];
@@ -122,7 +139,7 @@ function pasaFiltro(x){if(fil==='todos')return true;var t=x.ti||(esHab(x)?'fijo'
 var comp=false;try{comp=localStorage.getItem('trafico:comparar')==='1'}catch(e){}
 function pct(a,p){a=a.slice().sort(function(x,y){return x-y});var i=(a.length-1)*p,lo=Math.floor(i),hi=Math.ceil(i);return a[lo]+(a[hi]-a[lo])*(i-lo)}
 function estad(){var g={},dias={};
-  datosZ().forEach(function(x){if(x.se!==sentido||!pasaFiltro(x))return;var k=Math.round(x.t/15)*15;(g[k]=g[k]||{})[x.d]=x.m;(dias[x.d]=dias[x.d]||[]).push(x)});
+  datosZ().forEach(function(x){if(x.se!==sentido||!pasaFiltro(x))return;var k=Math.round(x.t/20)*20;(g[k]=g[k]||{})[x.d]=x.m;(dias[x.d]=dias[x.d]||[]).push(x)});
   var sl=Object.keys(g).map(Number).sort(function(a,b){return a-b}).map(function(k){var v=Object.keys(g[k]).map(function(d){return g[k][d]});
     return {t:k,n:v.length,med:pct(v,.5),p5:pct(v,.05),p25:pct(v,.25),p75:pct(v,.75),p90:pct(v,.9),p95:pct(v,.95)}});
   return {slots:sl,dias:dias}}
@@ -160,8 +177,11 @@ function pinta(){
   if(bw){g+=linea(bw.b.v,'var(--free)',1.3,.8)+linea(bw.w.v,'var(--bad)',1.3,.8)}
   if(sl.length>1)g+=linea(sl.map(function(s){return {t:s.t,m:s.med}}),'var(--ref)',2,1);
   var pts=r.map(function(x){return pt(x.t,x.m)}).join(' L');
-  var tp=function(x){var t=x.ru||'';if(!t||zonaObj().id!=='cerdanya')return 'a';if(/N-?152|Collada/i.test(t))return 'b';if(/C-?16/i.test(t))return 'a';if(/C-?17/i.test(t))return 'b';return 'c'};
-  var cl=function(x){var k=tp(x);return k==='a'?'var(--road)':k==='b'?'var(--alt)':'var(--mute)'};
+  var cer=zonaObj().id==='cerdanya',claves=[];
+  datosZ().forEach(function(x){if(x.ru){var k=claveRuta(x.ru);if(claves.indexOf(k)<0)claves.push(k)}});
+  var COL=['var(--road)','var(--alt)','#d9548a','#2aa7b8'];
+  var tp=function(x){var t=x.ru||'';if(!cer||!t)return 'a';if(/N-?152|Collada/i.test(t))return 'b';if(/C-?16/i.test(t))return 'a';if(/C-?17/i.test(t))return 'b';return 'c'};
+  var cl=function(x){if(!cer)return x.ru?COL[claves.indexOf(claveRuta(x.ru))]||'var(--mute)':'var(--road)';var k=tp(x);return k==='a'?'var(--road)':k==='b'?'var(--alt)':'var(--mute)'};
   if(r.length>1){g+='<path d="M'+X(r[0].t)+','+Y(ymin)+' L'+pts+' L'+X(last.t)+','+Y(ymin)+'Z" fill="var(--road)" opacity=".12"/>';
     for(i=1;i<r.length;i++)g+='<path d="M'+pt(r[i-1].t,r[i-1].m)+' L'+pt(r[i].t,r[i].m)+'" fill="none" stroke="'+cl(r[i])+'" stroke-width="2.5" stroke-linecap="round"/>'}
   if(r.length<40)r.forEach(function(x){g+='<circle cx="'+X(x.t)+'" cy="'+Y(x.m)+'" r="3.5" fill="'+cl(x)+'"/>'});
@@ -183,6 +203,8 @@ function pinta(){
   var esc=function(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')},otras={};
   r.forEach(function(x){if(tp(x)==='c')otras[x.ru]=1});var no=Object.keys(otras),n2='',hb=r.some(function(x){return tp(x)==='b'});
   if(zonaObj().id==='cerdanya'&&r.some(function(x){return x.ru}))n2='<p class="note"><span style="color:var(--road)">━</span> C-16 (túnel)'+(hb?' · <span style="color:var(--alt)">━</span> C-17 / Collada':'')+(no.length?' · <span style="color:var(--mute)">━</span> otras ('+no.slice(0,3).map(esc).join(', ')+')':'')+'.</p>';
+  if(!cer){var vistas=[];r.forEach(function(x){if(x.ru){var k=claveRuta(x.ru);if(vistas.indexOf(k)<0)vistas.push(k)}});
+    if(vistas.length)n2='<p class="note">Ruta más rápida: '+vistas.map(function(k){return '<span style="color:'+(COL[claves.indexOf(k)]||'var(--mute)')+'">━</span> '+esc(k)}).join(' · ')+'</p>'}
   out.innerHTML='<div class="stats">'+cards+'</div>'
    +'<div class="chart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Minutos de trayecto según la hora de salida">'+g+'</svg></div>'+n2+nota}
 function ahoraHM(){var n=new Date();return pad(n.getHours())+':'+pad(n.getMinutes())}
@@ -208,7 +230,7 @@ function nueva(){var n={};Object.keys(cfg).forEach(function(k){n[k]=cfg[k]});
   delete n.casa;delete n.veraneo;delete n.franjas;delete n.hoy;n.dias_extra=extras().filter(function(x){return x.fecha>=hoy()});return n}
 function guarda(){escribe(nueva(),'Guardado. Se aplica en la próxima medición.')}
 function hoyOn(){var n=nueva(),f=hoy();n.dias_extra=n.dias_extra.filter(function(x){return x.fecha!==f}).concat([{fecha:f,sentido:$('hs').value,desde:ahoraHM()}]);
-  escribe(n,'Listo: medirá hoy desde ahora hasta las 24:00, en la próxima medición programada (cada 15 minutos).')}
+  escribe(n,'Listo: medirá hoy desde ahora hasta las 24:00, en la próxima medición programada (cada 20 minutos).')}
 function hoyOff(){var n=nueva(),f=hoy();n.dias_extra=n.dias_extra.filter(function(x){return x.fecha!==f});escribe(n,'Parado: hoy solo se mide en el horario fijo.')}
 var fes={},cm=null,selDia='',MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function fmtF(y,m,d){return y+'-'+pad(m+1)+'-'+pad(d)}
@@ -234,8 +256,8 @@ function panelDia(){var p=$('cPan');
   if(dd[selDia])t+=' Hay mediciones guardadas.';
   t+='<div class="bar">';
   if(dd[selDia])t+='<button id="pVer">Ver gráfica</button>';
-  if(!pas&&ex)t+='<button id="pQuita">Quitar</button>';
-  if(!pas&&!ex)t+='<select id="pSe" aria-label="Sentido"><option value="bajada">Bajada</option><option value="subida">Subida</option></select><input id="pDe" type="time" value="'+(selDia===h?ahoraHM():'10:00')+'" aria-label="Desde"><button id="pAdd" class="main">'+(fx?'Cambiar este día':'Añadir')+'</button>';
+  if(esDev()&&!pas&&ex)t+='<button id="pQuita">Quitar</button>';
+  if(esDev()&&!pas&&!ex)t+='<select id="pSe" aria-label="Sentido"><option value="bajada">Bajada</option><option value="subida">Subida</option></select><input id="pDe" type="time" value="'+(selDia===h?ahoraHM():'10:00')+'" aria-label="Desde"><button id="pAdd" class="main">'+(fx?'Cambiar este día':'Añadir')+'</button>';
   p.innerHTML=t+'</div>';
   var b;
   if(b=$('pVer'))b.onclick=function(){vista=selDia;sentido=dd[selDia]||sentido;pinta();window.scrollTo(0,0)};
@@ -250,14 +272,15 @@ function arranca(){
   rellenaZonas();vista=hoy();var f=franjaHoy();
   var dz=datosZ(),hd=dz.filter(function(x){return x.d===vista});
   if(f&&f.sentido)sentido=f.sentido;else if(hd.length)sentido=hd[hd.length-1].se||sentido;else if(dz.length)sentido=dz[dz.length-1].se||sentido;
-  selDia=hoy();rellenaZonas();ajustes();pinta();calendario()}
-$('sSub').onclick=function(){sentido='subida';vista=hoy();pinta()};
-$('sBaj').onclick=function(){sentido='bajada';vista=hoy();pinta()};
+  vista=porDefecto();selDia=hoy();ajustes();verDev();pinta();calendario()}
+$('sSub').onclick=function(){sentido='subida';vista=porDefecto();pinta()};
+$('sBaj').onclick=function(){sentido='bajada';vista=porDefecto();pinta()};
 sel.onchange=function(){vista=sel.value;pinta()};
 var rz;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){if(datos.length)pinta()},150)});
-$('zona').onchange=function(){zonaSel=$('zona').value;try{localStorage.setItem('trafico:zona',zonaSel)}catch(e){}vista=hoy();pinta()};
+$('zona').onchange=function(){zonaSel=$('zona').value;try{localStorage.setItem('trafico:zona',zonaSel)}catch(e){}vista=porDefecto();pinta()};
 $('fil').onchange=function(){fil=$('fil').value;try{localStorage.setItem('trafico:filtro',fil)}catch(e){}pinta()};
 $('cmp').onclick=function(){comp=!comp;try{localStorage.setItem('trafico:comparar',comp?'1':'0')}catch(e){}pinta()};
+$('dev').onclick=function(){devAbierto=true;verDev();$('aj').open=true;calendario()};
 $('guardar').onclick=guarda;$('hoyOn').onclick=hoyOn;$('hoyOff').onclick=hoyOff;
 var nc='?'+Date.now();
 fetch('config.json'+nc).then(function(x){return x.json()}).then(function(c){cfg=c}).catch(function(){})

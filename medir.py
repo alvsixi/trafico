@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Hace una medición con la API de rutas de Google si ahora toca según config.json
-y la añade a data.csv. Lo ejecuta GitHub Actions cada 15 minutos (solo stdlib).
+y la añade a data.csv. Lo ejecuta GitHub Actions cada 20 minutos (solo stdlib).
 Horario fijo: viernes (subida) y domingo (bajada), 14:00-24:00. Más una petición puntual
-"hoy" en config.json que solo vale el mismo día. Mide varias zonas (config.json: "zonas") hacia el mismo destino. Topes duros: 260 consultas al día y 4.000 al mes.
+"hoy" en config.json que solo vale el mismo día. Mide varias zonas (config.json: "zonas") hacia el mismo destino. Topes duros: 450 consultas al día y 4.500 al mes.
 Guarda también la descripción de la ruta que elige Google (p. ej. por qué carretera va)."""
 import csv, json, os, sys, urllib.request
 from datetime import datetime
@@ -24,10 +24,10 @@ FRANJAS = [
     {"dias": ["viernes"], "sentido": "subida", "desde": "14:00", "hasta": "24:00"},
     {"dias": ["domingo"], "sentido": "bajada", "desde": "14:00", "hasta": "24:00"},
 ]
-MAX_POR_DIA = 260  # tope duro de consultas al día (4 zonas x 64 mediciones), pase lo que pase
-MAX_POR_MES = 4000  # tope duro al mes, por debajo del cupo gratuito de Google (5.000)
+MAX_POR_DIA = 450  # tope duro al día (9 zonas x 48 mediciones, de 8 a 24 h cada 20 min)
+MAX_POR_MES = 4500  # tope duro al mes, por debajo del cupo gratuito de Google (5.000)
 COLUMNAS = ["fecha_hora", "sentido", "minutos", "minutos_sin_trafico", "km", "ruta", "tipo", "zona"]
-MIN_ENTRE_MEDICIONES = 10  # minutos; evita duplicados si coinciden dos disparadores
+MIN_ENTRE_MEDICIONES = 18  # minutos; evita duplicados si coinciden dos disparadores
 
 
 def franja_activa(cfg, ahora):
