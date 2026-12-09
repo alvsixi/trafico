@@ -2,7 +2,7 @@
 """Hace una medición con la API de rutas de Google si ahora toca según config.json
 y la añade a data.csv. Lo ejecuta GitHub Actions cada 15 minutos (solo stdlib).
 Horario fijo: viernes (subida) y domingo (bajada), 14:00-24:00. Más una petición puntual
-"hoy" en config.json que solo vale el mismo día. Tope duro: 70 consultas al día.
+"hoy" en config.json que solo vale el mismo día. Mide varias zonas (config.json: "zonas") hacia el mismo destino. Topes duros: 260 consultas al día y 4.000 al mes.
 Guarda también la descripción de la ruta que elige Google (p. ej. por qué carretera va)."""
 import csv, json, os, sys, urllib.request
 from datetime import datetime
@@ -24,7 +24,9 @@ FRANJAS = [
     {"dias": ["viernes"], "sentido": "subida", "desde": "14:00", "hasta": "24:00"},
     {"dias": ["domingo"], "sentido": "bajada", "desde": "14:00", "hasta": "24:00"},
 ]
-MAX_POR_DIA = 70  # tope duro de consultas al día, pase lo que pase
+MAX_POR_DIA = 260  # tope duro de consultas al día (4 zonas x 64 mediciones), pase lo que pase
+MAX_POR_MES = 4000  # tope duro al mes, por debajo del cupo gratuito de Google (5.000)
+COLUMNAS = ["fecha_hora", "sentido", "minutos", "minutos_sin_trafico", "km", "ruta", "tipo", "zona"]
 MIN_ENTRE_MEDICIONES = 10  # minutos; evita duplicados si coinciden dos disparadores
 
 
@@ -56,11 +58,18 @@ def ultima_medicion():
         return None
 
 
-def consultas_hoy(fecha):
+def consultas(prefijo):
+    """Número de mediciones (= consultas a Google) guardadas cuya fecha empieza por el prefijo."""
     ruta = RAIZ / "data.csv"
     if not ruta.exists():
         return 0
-    return sum(1 for l in ruta.read_text(encoding="utf-8").splitlines()[1:] if l.startswith(fecha))
+    return sum(1 for l in ruta.read_text(encoding="utf-8").splitlines()[1:] if l.startswith(prefijo))
+
+
+def zonas_cfg(cfg):
+    """Zonas a medir. Si config.json no tiene 'zonas', solo la Cerdanya (formato antiguo con 'veraneo')."""
+    z = cfg.get("zonas") or [{"id": "cerdanya", "nombre": "Cerdanya", "origen": cfg.get("veraneo", "Bolvir, Girona")}]
+    return [x for x in z if x.get("activa", True)]
 
 
 def consultar(clave, origen, destino):
@@ -88,7 +97,7 @@ def consultar(clave, origen, destino):
 
 def main():
     cfg = json.loads((RAIZ / "config.json").read_text(encoding="utf-8"))
-    ahora = datetime.now(ZoneInfo(cfg.get("zona", "Europe/Madrid")))
+    ahora = datetime.now(ZoneInfo(cfg.get("huso_horario") or cfg.get("zona", "Europe/Madrid")))
     if os.environ.get("FORZAR"):  # prueba manual desde GitHub: mide aunque no toque
         franja = {"sentido": os.environ.get("SENTIDO") or "bajada", "tipo": "prueba"}
     else:
@@ -96,8 +105,10 @@ def main():
     if not franja:
         print(f"{ahora:%a %H:%M}: hoy no toca medir")
         return
-    if consultas_hoy(ahora.strftime("%Y-%m-%d")) >= MAX_POR_DIA:
-        print(f"{ahora:%a %H:%M}: tope diario de {MAX_POR_DIA} consultas alcanzado")
+    fecha, mes = ahora.strftime("%Y-%m-%d"), ahora.strftime("%Y-%m")
+    usadas_dia, usadas_mes = consultas(fecha), consultas(mes)
+    if usadas_dia >= MAX_POR_DIA or usadas_mes >= MAX_POR_MES:
+        print(f"{ahora:%a %H:%M}: tope alcanzado (hoy {usadas_dia}/{MAX_POR_DIA}, este mes {usadas_mes}/{MAX_POR_MES})")
         return
     if not os.environ.get("FORZAR"):
         ult = ultima_medicion()
@@ -106,35 +117,44 @@ def main():
             return
     sentido = franja.get("sentido", "bajada")
     tipo = franja.get("tipo", "fijo")  # fijo = viernes/domingo habituales; extra = día añadido a mano
-    casa, veraneo = cfg["casa"], cfg["veraneo"]
-    origen, destino = (veraneo, casa) if sentido == "bajada" else (casa, veraneo)
-
+    destino = cfg.get("destino") or cfg["casa"]
     clave = os.environ.get("GOOGLE_MAPS_API_KEY")
     if not clave:
         sys.exit("Falta el secreto GOOGLE_MAPS_API_KEY")
-    try:
-        con, sin, km, desc = consultar(clave, origen, destino)
-    except Exception as e:
-        sys.exit(f"Error al consultar Google: {e}")
+
+    filas, avisos = [], []
+    for z in zonas_cfg(cfg):
+        if usadas_dia + len(filas) >= MAX_POR_DIA or usadas_mes + len(filas) >= MAX_POR_MES:
+            avisos.append("tope alcanzado, se omiten las zonas restantes")
+            break
+        origen, fin = (z["origen"], destino) if sentido == "bajada" else (destino, z["origen"])
+        try:
+            con, sin, km, desc = consultar(clave, origen, fin)
+        except Exception as e:
+            avisos.append(f"{z['id']}: error al consultar Google: {e}")
+            continue
+        filas.append([ahora.strftime("%Y-%m-%d %H:%M"), sentido, con, sin, km, desc, tipo, z["id"]])
+        print(f"{ahora:%a %H:%M} {z['id']} {sentido}: {con} min (sin tráfico {sin}) ruta: {desc or '?'}")
+    for a in avisos:
+        print("Aviso:", a)
+    if not filas:
+        if avisos and "tope" not in avisos[0]:
+            sys.exit("No se pudo medir ninguna zona")
+        return
 
     ruta = RAIZ / "data.csv"
-    CAB = "fecha_hora,sentido,minutos,minutos_sin_trafico,km,ruta,tipo"
     nuevo = not ruta.exists() or ruta.stat().st_size == 0  # sin cabecera si el archivo está vacío
-    if not nuevo:  # si la cabecera es antigua (sin columna ruta), la ampliamos; también arregla finales de línea de Windows
+    if not nuevo:  # amplía la cabecera antigua con las columnas que falten (también arregla finales de línea de Windows)
         t = ruta.read_text(encoding="utf-8").replace("\r\n", "\n")
         cab, _, resto = t.partition("\n")
-        if "tipo" not in cab:
-            n = cab.count(",")
-            if n == 4:  # cabecera de 5 columnas
-                ruta.write_text(CAB + "\n" + resto, encoding="utf-8")
-            elif n == 5 and "ruta" in cab:  # cabecera de 6 columnas
-                ruta.write_text(cab + ",tipo\n" + resto, encoding="utf-8")
+        campos = cab.split(",")
+        if campos == COLUMNAS[: len(campos)] and len(campos) < len(COLUMNAS):
+            ruta.write_text(",".join(COLUMNAS) + "\n" + resto, encoding="utf-8")
     with open(ruta, "a", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         if nuevo:
-            w.writerow(CAB.split(","))
-        w.writerow([ahora.strftime("%Y-%m-%d %H:%M"), sentido, con, sin, km, desc, tipo])
-    print(f"{ahora:%a %H:%M} {sentido} {origen} -> {destino}: {con} min (sin tráfico {sin}) ruta: {desc or '?'}")
+            w.writerow(COLUMNAS)
+        w.writerows(filas)
 
 
 if __name__ == "__main__":

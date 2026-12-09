@@ -1,7 +1,28 @@
 {
-  "casa": "Carrer de Muntaner amb Ronda del General Mitre, Barcelona",
-  "veraneo": "Bolvir, Girona",
-  "zona": "Europe/Madrid",
+  "destino": "Carrer de Muntaner amb Ronda del General Mitre, Barcelona",
+  "huso_horario": "Europe/Madrid",
+  "zonas": [
+    {
+      "id": "cerdanya",
+      "nombre": "Cerdanya",
+      "origen": "Bolvir, Girona"
+    },
+    {
+      "id": "costa-brava",
+      "nombre": "Costa Brava (S'Agaró)",
+      "origen": "S'Agaró, Girona"
+    },
+    {
+      "id": "maresme",
+      "nombre": "Maresme (Llavaneres)",
+      "origen": "Sant Andreu de Llavaneres, Barcelona"
+    },
+    {
+      "id": "costa-daurada",
+      "nombre": "Costa Daurada (Calafat)",
+      "origen": "Calafat, l'Ametlla de Mar, Tarragona"
+    }
+  ],
   "dias_extra": [
     {
       "fecha": "2026-12-07",
@@ -68,5 +89,5 @@
       "sentido": "bajada",
       "desde": "10:00"
     }
-  ]
+]
 }
