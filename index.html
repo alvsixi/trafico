@@ -103,7 +103,7 @@ summary{cursor:pointer;font-weight:600}
 </details>
 <div class="pie">
 <a class="btn" href="https://docs.google.com/forms/d/e/1FAIpQLSe5v1KfPJ_-lcJwktFakQekbk2eodOejUQ8ce3JznPfE7xiHw/viewform" target="_blank" rel="noopener">💬 Danos tu opinión</a>
-<p class="note">Tiempos calculados con Google Maps.</p>
+<p class="note">Tiempos calculados con Google Maps.<br>Contamos visitas de forma anónima, sin cookies.</p>
 <button id="dev" class="lk">🔒 Acceso desarrollador</button>
 </div>
 </main>
@@ -279,7 +279,7 @@ $('cPrev').onclick=function(){cm.m--;if(cm.m<0){cm.m=11;cm.y--}calendario()};
 $('cNext').onclick=function(){cm.m++;if(cm.m>11){cm.m=0;cm.y++}calendario()};
 function arranca(){
   var hz=location.hash.slice(1);if(zonas().some(function(z){return z.id===hz})){try{if(!localStorage.getItem('trafico:zona'))localStorage.setItem('trafico:zona',hz)}catch(e){}zonaSel=hz}
-  rellenaZonas();vista=hoy();var f=franjaHoy();
+  rellenaZonas();cuentaZona();vista=hoy();var f=franjaHoy();
   var dz=datosZ(),hd=dz.filter(function(x){return x.d===vista});
   if(f&&f.sentido)sentido=f.sentido;else if(hd.length)sentido=hd[hd.length-1].se||sentido;else if(dz.length)sentido=dz[dz.length-1].se||sentido;
   vista=porDefecto();selDia=hoy();ajustes();verDev();pinta();calendario()}
@@ -287,7 +287,7 @@ $('sSub').onclick=function(){sentido='subida';vista=porDefecto();pinta()};
 $('sBaj').onclick=function(){sentido='bajada';vista=porDefecto();pinta()};
 sel.onchange=function(){vista=sel.value;pinta()};
 var rz;window.addEventListener('resize',function(){clearTimeout(rz);rz=setTimeout(function(){if(datos.length)pinta()},150)});
-$('zona').onchange=function(){zonaSel=$('zona').value;history.replaceState(null,'',location.pathname);try{localStorage.setItem('trafico:zona',zonaSel)}catch(e){}vista=porDefecto();pinta()};
+$('zona').onchange=function(){zonaSel=$('zona').value;history.replaceState(null,'',location.pathname);cuentaZona();try{localStorage.setItem('trafico:zona',zonaSel)}catch(e){}vista=porDefecto();pinta()};
 $('fil').onchange=function(){fil=$('fil').value;try{localStorage.setItem('trafico:filtro',fil)}catch(e){}pinta()};
 $('cmp').onclick=function(){comp=!comp;try{localStorage.setItem('trafico:comparar',comp?'1':'0')}catch(e){}pinta()};
 $('dev').onclick=function(){devAbierto=true;verDev();$('aj').open=true;calendario()};
@@ -301,6 +301,15 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pr=
 window.addEventListener('appinstalled',function(){$('inst').hidden=true;aviso('Añadida a tu móvil.')});
 $('inst').onclick=function(){if(pr){pr.prompt();pr=null;return}
   aviso(/iPhone|iPad|iPod/.test(navigator.userAgent)?'En iPhone: pulsa el botón Compartir del navegador y elige «Añadir a pantalla de inicio».':'Abre el menú del navegador (⋮) y elige «Añadir a pantalla de inicio» o «Instalar app».')};
+// Estadísticas anónimas (GoatCounter). Las visitas del desarrollador no se cuentan.
+var cola=[];
+function vacia(){var g=window.goatcounter;if(g&&g.count)while(cola.length)g.count(cola.shift())}
+function cuenta(path,title,ev){try{if(localStorage.getItem('trafico:token'))return}catch(e){}cola.push({path:path,title:title,event:!!ev});vacia()}
+var ultZona='';
+function cuentaZona(){var z=zonaObj();if(z.id===ultZona)return;ultZona=z.id;cuenta('/zona/'+z.id,z.nombre)}
+$('comp').addEventListener('click',function(){cuenta('compartir-'+zonaObj().id,'Enviar a un amigo',true)});
+$('inst').addEventListener('click',function(){cuenta('anadir-al-movil','Añadir al móvil',true)});
+document.querySelector('.pie a.btn').addEventListener('click',function(){cuenta('opinion','Danos tu opinión',true)});
 var nc='?'+Date.now();
 fetch('config.json'+nc).then(function(x){return x.json()}).then(function(c){cfg=c}).catch(function(){})
 .then(function(){return fetch('data.csv'+nc)}).then(function(x){if(!x.ok)throw 0;return x.text()}).then(function(t){datos=parse(t)})
@@ -308,5 +317,7 @@ fetch('config.json'+nc).then(function(x){return x.json()}).then(function(c){cfg=
 .then(function(){return fetch('festivos.json'+nc)}).then(function(x){return x.ok?x.json():{}}).then(function(j){fes=j.dias||{}}).catch(function(){})
 .then(arranca);
 </script>
+<script>window.goatcounter={no_onload:true}</script>
+<script data-goatcounter="https://trafico-alvsixi.goatcounter.com/count" async src="https://gc.zgo.at/count.js" onload="vacia()"></script>
 </body>
 </html>
