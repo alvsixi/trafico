@@ -75,6 +75,7 @@ summary{cursor:pointer;font-weight:600}
 <button id="cmp" aria-pressed="false">Comparar con otros días</button>
 <select id="fil" aria-label="Qué días comparar" hidden><option value="todos">Todos los días</option><option value="hab">Solo domingos/viernes habituales</option><option value="esp">Solo puentes y días añadidos</option></select>
 </div>
+<p id="estado" role="status" style="margin:12px 0;font-weight:600"></p>
 <div id="out"></div>
 <div class="bar" style="margin-top:12px"><button id="comp" class="main">📤 Enviar a un amigo</button><button id="inst">📲 Añadir al móvil</button></div>
 <p class="note" id="aviso" role="status"></p>
@@ -159,7 +160,17 @@ function estad(){var g={},dias={};
   return {slots:sl,dias:dias}}
 function tarde(sl,k){var r=null;sl.forEach(function(s){if(s.t+s[k]<=1440)r=s});return r}
 function ejeY(m){m=Math.round(m);var h=Math.floor(m/60),n=m%60;return h?(n?h+' h '+n:h+' h'):n+' min'}
+// Tendencia (solo cuando se mira el día de hoy).
+function estado(){var el=$('estado');el.innerHTML='';if(demo||vista!==hoy())return;
+  var r=datosZ().filter(function(x){return x.d===vista&&x.se===sentido}).sort(function(a,b){return a.t-b.t});if(!r.length)return;
+  var u=r[r.length-1],n=new Date(),ed=Math.max(0,n.getHours()*60+n.getMinutes()-u.t),
+  t='';
+  var ant=r.filter(function(x){var d=u.t-x.t;return d>=15&&d<=90}),ref=ant.filter(function(x){return u.t-x.t>=35}).pop()||ant[0];
+  if(ref&&ed<=75){var d=Math.round(u.m-ref.m),s=d>=3?['▲ Va a peor','var(--bad)']:d<=-3?['▼ Va a mejor','var(--free)']:['► Estable','var(--mute)'];
+    t='<span style="color:'+s[1]+'">'+s[0]+'</span> ('+(d>0?'+':'')+d+' min desde las '+hm(ref.t)+')'}
+  el.innerHTML=t}
 function pinta(){
+  estado();
   $('sSub').className=sentido==='subida'?'on':'';$('sBaj').className=sentido==='bajada'?'on':'';
   $('cmp').className=comp?'on':'';$('fil').hidden=!comp;$('fil').value=fil;$('cmp').setAttribute('aria-pressed',comp?'true':'false');
   var zo=zonaObj();$('ruta').textContent=sentido==='bajada'?zo.nombre+' → Barcelona':'Barcelona → '+zo.nombre;
@@ -321,6 +332,15 @@ fetch('config.json'+nc).then(function(x){return x.json()}).then(function(c){cfg=
 .catch(function(){demo=true;datos=ejemplo()})
 .then(function(){return fetch('festivos.json'+nc)}).then(function(x){return x.ok?x.json():{}}).then(function(j){fes=j.dias||{}}).catch(function(){})
 .then(arranca);
+// Se refresca sola: cada 2 minutos y al volver a la app.
+var diaCarga=hoy(),ultCsv='';
+function refresca(){if(document.hidden)return;if(hoy()!==diaCarga){location.reload();return}
+  fetch('data.csv?'+Date.now()).then(function(x){if(!x.ok)throw 0;return x.text()}).then(function(t){
+    if(demo){location.reload();return}
+    if(t===ultCsv){estado();return}ultCsv=t;
+    var seguia=vista===porDefecto();datos=parse(t);uso(t);if(seguia)vista=porDefecto();pinta();calendario()}).catch(function(){})}
+setInterval(refresca,120000);setInterval(estado,60000);
+document.addEventListener('visibilitychange',refresca);window.addEventListener('pageshow',function(e){if(e.persisted)refresca()});
 </script>
 <script>window.goatcounter={no_onload:true}</script>
 <script data-goatcounter="https://trafico-alvsixi.goatcounter.com/count" async src="https://gc.zgo.at/count.js" onload="vacia()"></script>
