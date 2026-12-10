@@ -96,7 +96,7 @@ summary{cursor:pointer;font-weight:600}
 <div id="zset"></div>
 <div class="f"><label for="tok">Clave de GitHub (solo en este móvil, para guardar cambios)</label><input id="tok" type="password" autocomplete="off" placeholder="github_pat_..."></div>
 <button id="guardar" class="main">Guardar origen y destino</button>
-<div class="f" style="margin-top:18px"><span>El horario es fijo: viernes (subida) y domingo (bajada), de 14:00 a 24:00. Otro día puedes pedir medir hoy: empieza ahora y acaba a las 24:00.</span></div>
+<div class="f" style="margin-top:18px"><span>El horario es fijo: viernes (subida) y domingo (bajada), de 10:00 a 14:00 cada hora y de 14:00 a 24:00 cada 20 min. Otro día puedes pedir medir hoy: empieza ahora y acaba a las 24:00.</span></div>
 <div class="bar"><select id="hs" aria-label="Sentido de hoy"><option value="bajada">Bajada</option><option value="subida">Subida</option></select><button id="hoyOn">Medir hoy</button><button id="hoyOff">Parar</button></div>
 <p id="hoyEst" class="note"></p>
 <p id="msg" role="status"></p>
@@ -159,7 +159,7 @@ function pinta(){
   $('cmp').className=comp?'on':'';$('fil').hidden=!comp;$('fil').value=fil;$('cmp').setAttribute('aria-pressed',comp?'true':'false');
   var zo=zonaObj();$('ruta').textContent=sentido==='bajada'?zo.nombre+' → Barcelona':'Barcelona → '+zo.nombre;
   opciones();
-  $('prog').textContent=(demo?'Ejemplo con datos inventados. ':'')+'Se mide los viernes (subida) y los domingos (bajada), de 14:00 a 24:00.'+(extraDe(hoy())?' Hoy también, desde las '+extraDe(hoy()).desde+' ('+extraDe(hoy()).sentido+').':'');
+  $('prog').textContent=(demo?'Ejemplo con datos inventados. ':'')+'Se mide los viernes (subida) y los domingos (bajada), de 10:00 a 14:00 cada hora y de 14:00 a 24:00 cada 20 min.'+(extraDe(hoy())?' Hoy también, desde las '+extraDe(hoy()).desde+' ('+extraDe(hoy()).sentido+').':'');
   var r=datosZ().filter(function(x){return x.d===vista&&x.se===sentido}).sort(function(a,b){return a.t-b.t});
   if(!r.length){out.innerHTML='<div class="empty">No hay mediciones de '+sentido+' para este día todavía.</div>';return}
   var mn=r[0],mx=r[0];r.forEach(function(x){if(x.m<mn.m)mn=x;if(x.m>mx.m)mx=x});
@@ -261,7 +261,7 @@ function panelDia(){var p=$('cPan');
   if(!selDia){p.innerHTML='';return}
   var h=hoy(),ex=extraDe(selDia),fx=fijo(selDia),pas=selDia<h,dd=conDatos(),t='<b>'+etq(selDia)+'</b><br>';
   if(fes[selDia])t+='<span style="color:var(--bad)">Festivo: '+fes[selDia]+'.</span> ';
-  t+=ex?'Añadido a mano: '+ex.sentido+', desde las '+ex.desde+'.':fx?'Horario fijo: '+fx+', de 14:00 a 24:00.':'Sin medición programada.';
+  t+=ex?'Añadido a mano: '+ex.sentido+', desde las '+ex.desde+'.':fx?'Horario fijo: '+fx+', de 10:00 a 14:00 cada hora y de 14:00 a 24:00 cada 20 min.':'Sin medición programada.';
   if(dd[selDia])t+=' Hay mediciones guardadas.';
   t+='<div class="bar">';
   if(dd[selDia])t+='<button id="pVer">Ver gráfica</button>';

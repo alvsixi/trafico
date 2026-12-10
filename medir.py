@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hace una medición con la API de rutas de Google si ahora toca según config.json
 y la añade a data.csv. Lo ejecuta GitHub Actions cada 20 minutos (solo stdlib).
-Horario fijo: viernes (subida) y domingo (bajada), 14:00-24:00. Más una petición puntual
+Horario fijo: viernes (subida) y domingo (bajada), 10:00-14:00 cada hora y 14:00-24:00 cada 20 min. Más una petición puntual
 "hoy" en config.json que solo vale el mismo día. Mide varias zonas (config.json: "zonas") hacia el mismo destino. Topes duros: 450 consultas al día y 4.500 al mes.
 Guarda también la descripción de la ruta que elige Google (p. ej. por qué carretera va)."""
 import csv, json, os, sys, urllib.request
@@ -43,6 +43,9 @@ def franja_activa(cfg, ahora):
         return {"sentido": hoy.get("sentido", "bajada"), "tipo": "extra"}
     for f in FRANJAS:
         if dia in f["dias"] and minutos(f["desde"]) <= t < minutos(f["hasta"]):
+            return f
+        # Mañana de viernes y domingo: una sola medición por hora (10, 11, 12 y 13 h).
+        if dia in f["dias"] and 600 <= t < minutos(f["desde"]) and ahora.minute < MIN_ENTRE_MEDICIONES:
             return f
     return None
 
