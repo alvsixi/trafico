@@ -91,6 +91,7 @@ summary{cursor:pointer;font-weight:600}
 </details>
 <details id="aj" hidden>
 <summary>Ajustes (solo desarrollador)</summary>
+<p id="uso" role="status"><b>Consultas a Google este mes: sin datos.</b></p>
 <p class="note">Esta sección es del desarrollador de la app. Sin su clave no se puede guardar nada.</p>
 <div class="f"><label for="dest">Destino común (Barcelona)</label><input id="dest" placeholder="Muntaner con General Mitre, Barcelona"></div>
 <div id="zset"></div>
@@ -123,6 +124,10 @@ function hm(m){m=Math.round(m);return pad(Math.floor(m/60))+':'+pad(m%60)}
 function dur(m){m=Math.round(m);return m>=60?Math.floor(m/60)+' h '+pad(m%60)+' min':m+' min'}
 function etq(x){var p=x.split('-');return new Date(+p[0],p[1]-1,+p[2]).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'short'})}
 function sinAc(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()}
+// Cada fila de data.csv es una consulta a Google (las pruebas manuales también cuentan).
+function uso(t){var mes=hoy().slice(0,7),n=t.split(/\r?\n/).filter(function(l){return l.indexOf(mes)===0}).length,
+  nom=new Date().toLocaleDateString('es-ES',{month:'long'});
+  $('uso').innerHTML='<b>'+n+' / 5000 consultas en '+nom+'</b><br><progress max="5000" value="'+n+'" style="width:100%"></progress><br><span class="note">El script se detiene en 4500.</span>'}
 function parse(t){var r=[];t.trim().split(/\r?\n/).slice(1).forEach(function(l){var c=l.split(','),p=c[0].match(/^(\d{4}-\d\d-\d\d)[ T](\d\d):(\d\d)/);
   if(p&&isFinite(+c[2])&&(c[6]||'').trim()!=='prueba')r.push({d:p[1],t:+p[2]*60+ +p[3],se:c[1],m:+c[2],s:c[3]===''||c[3]===undefined?null:+c[3],ru:(c[5]||'').trim(),ti:(c[6]||'').trim(),zo:(c[7]||'').trim()||'cerdanya'})});return r}
 var devAbierto=false;
@@ -312,7 +317,7 @@ $('inst').addEventListener('click',function(){cuenta('anadir-al-movil','Añadir 
 document.querySelector('.pie a.btn').addEventListener('click',function(){cuenta('opinion','Danos tu opinión',true)});
 var nc='?'+Date.now();
 fetch('config.json'+nc).then(function(x){return x.json()}).then(function(c){cfg=c}).catch(function(){})
-.then(function(){return fetch('data.csv'+nc)}).then(function(x){if(!x.ok)throw 0;return x.text()}).then(function(t){datos=parse(t)})
+.then(function(){return fetch('data.csv'+nc)}).then(function(x){if(!x.ok)throw 0;return x.text()}).then(function(t){datos=parse(t);uso(t)})
 .catch(function(){demo=true;datos=ejemplo()})
 .then(function(){return fetch('festivos.json'+nc)}).then(function(x){return x.ok?x.json():{}}).then(function(j){fes=j.dias||{}}).catch(function(){})
 .then(arranca);
