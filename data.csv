@@ -206,3 +206,12 @@ fecha_hora,sentido,minutos,minutos_sin_trafico,km,ruta,tipo,zona
 2026-12-11 15:01,subida,102.6,87.1,123.8,AP-7,fijo,palafrugell
 2026-12-11 15:01,subida,119.5,119.7,154.0,C-16,fijo,camprodon
 2026-12-11 15:01,subida,231.5,228.7,310.6,A-2 i N-230,fijo,vielha
+2026-12-11 15:20,subida,105.1,105.8,146.5,C-16 i C-16,fijo,cerdanya
+2026-12-11 15:20,subida,87.3,79.0,113.1,AP-7,fijo,costa-brava
+2026-12-11 15:20,subida,49.7,43.8,41.3,C-32,fijo,maresme
+2026-12-11 15:20,subida,98.9,92.9,140.5,C-32,fijo,costa-daurada
+2026-12-11 15:20,subida,54.6,47.6,63.7,C-32,fijo,calafell
+2026-12-11 15:20,subida,44.1,37.0,39.4,C-32,fijo,sitges
+2026-12-11 15:20,subida,99.0,90.1,129.9,AP-7,fijo,palafrugell
+2026-12-11 15:20,subida,117.9,119.7,154.0,C-16,fijo,camprodon
+2026-12-11 15:20,subida,231.9,228.7,310.6,A-2 i N-230,fijo,vielha
