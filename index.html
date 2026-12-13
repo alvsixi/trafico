@@ -320,7 +320,12 @@ $('inst').onclick=function(){if(pr){pr.prompt();pr=null;return}
 // Estadísticas anónimas (GoatCounter). Las visitas del desarrollador no se cuentan.
 var cola=[];
 function vacia(){var g=window.goatcounter;if(g&&g.count)while(cola.length)g.count(cola.shift())}
-function cuenta(path,title,ev){try{if(localStorage.getItem('trafico:token'))return}catch(e){}cola.push({path:path,title:title,event:!!ev});vacia()}
+function noContar(){try{return !!(localStorage.getItem('trafico:token')||localStorage.getItem('trafico:nocontar'))}catch(e){return false}}
+function cuenta(path,title,ev){if(noContar())return;cola.push({path:path,title:title,event:!!ev});vacia()}
+// Para no contar tus propias visitas: abre el enlace con #no-contar (y #si-contar para volver a contar).
+(function(){var f=location.hash;if(f!=='#no-contar'&&f!=='#si-contar')return;
+  try{if(f==='#no-contar')localStorage.setItem('trafico:nocontar','1');else localStorage.removeItem('trafico:nocontar')}catch(e){}
+  history.replaceState(null,'',location.pathname);aviso(f==='#no-contar'?'✔ Tus visitas desde este navegador ya no se cuentan.':'Tus visitas desde este navegador vuelven a contarse.')})();
 var ultZona='';
 function cuentaZona(){var z=zonaObj();if(z.id===ultZona)return;ultZona=z.id;cuenta('/zona/'+z.id,z.nombre)}
 $('comp').addEventListener('click',function(){cuenta('compartir-'+zonaObj().id,'Enviar a un amigo',true)});
