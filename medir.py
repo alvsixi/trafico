@@ -27,7 +27,9 @@ FRANJAS = [
 MAX_POR_DIA = 450  # tope duro al día (9 zonas x 48 mediciones, de 8 a 24 h cada 20 min)
 MAX_POR_MES = 4500  # tope duro al mes, por debajo del cupo gratuito de Google (5.000)
 COLUMNAS = ["fecha_hora", "sentido", "minutos", "minutos_sin_trafico", "km", "ruta", "tipo", "zona"]
-MIN_ENTRE_MEDICIONES = 18  # minutos; evita duplicados si coinciden dos disparadores
+HUECO_MIN = 20  # minutos: se mide una vez por hueco (14:00-14:20, 14:20-14:40...), llegue el disparo cuando llegue
+HUECO_MANANA = 60  # por la mañana (10-14 h) de viernes y domingo, un hueco por hora
+LIMITE_MANANA = 30  # por la mañana solo se acepta un disparo tardío hasta el minuto 30 de la hora
 
 
 def franja_activa(cfg, ahora):
@@ -45,20 +47,32 @@ def franja_activa(cfg, ahora):
         if dia in f["dias"] and minutos(f["desde"]) <= t < minutos(f["hasta"]):
             return f
         # Mañana de viernes y domingo: una sola medición por hora (10, 11, 12 y 13 h).
-        if dia in f["dias"] and 600 <= t < minutos(f["desde"]) and ahora.minute < MIN_ENTRE_MEDICIONES:
-            return f
+        if dia in f["dias"] and 600 <= t < minutos(f["desde"]) and ahora.minute < LIMITE_MANANA:
+            return {**f, "hueco": HUECO_MANANA}
     return None
 
 
 def ultima_medicion():
+    """Fecha y hora de la última medición real (las pruebas manuales no cuentan)."""
     ruta = RAIZ / "data.csv"
     if not ruta.exists():
         return None
-    filas = [l for l in ruta.read_text(encoding="utf-8").splitlines()[1:] if l.strip()]
-    try:
-        return datetime.strptime(filas[-1].split(",")[0], "%Y-%m-%d %H:%M") if filas else None
-    except ValueError:
-        return None
+    for l in reversed(ruta.read_text(encoding="utf-8").splitlines()[1:]):
+        c = l.split(",")
+        if not l.strip() or (len(c) > 6 and c[6] == "prueba"):
+            continue
+        try:
+            return datetime.strptime(c[0], "%Y-%m-%d %H:%M")
+        except ValueError:
+            return None
+    return None
+
+
+def hueco_ocupado(ahora, ult, hueco):
+    """True si ya hay una medición en el hueco actual (p. ej. 14:40-15:00)."""
+    t = ahora.hour * 60 + ahora.minute
+    inicio = t - t % hueco
+    return bool(ult and ult.date() == ahora.date() and ult.hour * 60 + ult.minute >= inicio)
 
 
 def consultas(prefijo):
@@ -114,9 +128,8 @@ def main():
         print(f"{ahora:%a %H:%M}: tope alcanzado (hoy {usadas_dia}/{MAX_POR_DIA}, este mes {usadas_mes}/{MAX_POR_MES})")
         return
     if not os.environ.get("FORZAR"):
-        ult = ultima_medicion()
-        if ult and 0 <= (ahora.replace(tzinfo=None) - ult).total_seconds() < MIN_ENTRE_MEDICIONES * 60:
-            print(f"{ahora:%a %H:%M}: ya se midió hace menos de {MIN_ENTRE_MEDICIONES} min")
+        if hueco_ocupado(ahora, ultima_medicion(), franja.get("hueco", HUECO_MIN)):
+            print(f"{ahora:%a %H:%M}: ya hay una medición en este hueco")
             return
     sentido = franja.get("sentido", "bajada")
     tipo = franja.get("tipo", "fijo")  # fijo = viernes/domingo habituales; extra = día añadido a mano
