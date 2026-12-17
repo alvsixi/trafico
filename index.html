@@ -73,6 +73,7 @@ summary{cursor:pointer;font-weight:600}
 .sw{display:inline-block;width:.8em;height:.8em;border-radius:2px;vertical-align:-1px}
 #msg{margin:8px 0 0;font-size:.9rem}
 .pie{margin-top:26px;text-align:center}
+.util{margin:6px 0 18px}.util p{margin:0 0 8px;font-weight:600}.util button{margin:0 4px}
 .pie .mini{display:flex;align-items:center;justify-content:center;gap:8px;margin:18px 0 4px;color:var(--mute);font-weight:700}
 .pie .mini svg{width:26px;height:26px}
 .pie a.btn{display:inline-block;padding:11px 18px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none}
@@ -121,9 +122,10 @@ summary{cursor:pointer;font-weight:600}
 <p id="msg" role="status"></p>
 </details>
 <div class="pie">
+<div id="util" class="util"><p>¿Te ha servido esta información?</p><button id="utilSi">👍 Sí</button><button id="utilNo">👎 No</button></div>
 <a class="btn" href="https://docs.google.com/forms/d/e/1FAIpQLSe5v1KfPJ_-lcJwktFakQekbk2eodOejUQ8ce3JznPfE7xiHw/viewform" target="_blank" rel="noopener">💬 Danos tu opinión</a>
 <div class="mini"><svg viewBox="0 0 512 512" role="img" aria-label="Logo de Quan Surto?"><rect width="512" height="512" rx="112" fill="#0f1a33"/><path d="M72 330C130 330 150 150 226 150S300 370 358 370S410 270 440 250" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round"/><circle cx="358" cy="370" r="40" fill="#3ddc97" stroke="#0f1a33" stroke-width="12"/></svg> Quan Surto?</div>
-<p class="note">Tiempos calculados con Google Maps.<br>Contamos visitas de forma anónima, sin cookies.</p>
+<p class="note">Tiempos calculados con Google Maps.<br>Estadísticas anónimas, sin cookies ni datos personales. En tu dispositivo se guardan tu zona y unos contadores de uso. <button id="nocontar" class="lk">No contar mis visitas</button></p>
 <button id="dev" class="lk">🔒 Acceso desarrollador</button>
 </div>
 </main>
@@ -197,7 +199,7 @@ function pinta(){
   opciones();
   $('prog').textContent=(demo?'Ejemplo con datos inventados. ':'')+'Se mide los viernes (subida) y los domingos (bajada), de 10:00 a 14:00 cada hora y de 14:00 a 24:00 cada 20 min.'+(extraDe(hoy())?' Hoy también, desde las '+extraDe(hoy()).desde+' ('+extraDe(hoy()).sentido+').':'');
   var r=datosZ().filter(function(x){return x.d===vista&&x.se===sentido}).sort(function(a,b){return a.t-b.t});
-  if(!r.length){out.innerHTML='<div class="empty">No hay mediciones de '+sentido+' para este día todavía.</div>';return}
+  if(!r.length){out.innerHTML='<div class="empty">No hay mediciones de '+sentido+' para este día todavía.</div>';cuentaVacio();return}
   var mn=r[0],mx=r[0];r.forEach(function(x){if(x.m<mn.m)mn=x;if(x.m>mx.m)mx=x});
   var last=r[r.length-1];
   var E=comp?estad():null,sl=E?E.slots:[],bw=null,ex=[];
@@ -318,7 +320,7 @@ function arranca(){
   rellenaZonas();cuentaZona();vista=hoy();var f=franjaHoy();
   var dz=datosZ(),hd=dz.filter(function(x){return x.d===vista});
   if(f&&f.sentido)sentido=f.sentido;else if(hd.length)sentido=hd[hd.length-1].se||sentido;else if(dz.length)sentido=dz[dz.length-1].se||sentido;
-  vista=porDefecto();selDia=hoy();ajustes();verDev();pinta();calendario()}
+  vista=porDefecto();selDia=hoy();ajustes();verDev();pinta();calendario();medidasInicio()}
 $('sSub').onclick=function(){sentido='subida';vista=porDefecto();pinta()};
 $('sBaj').onclick=function(){sentido='bajada';vista=porDefecto();pinta()};
 sel.onchange=function(){vista=sel.value;pinta()};
@@ -329,13 +331,13 @@ $('cmp').onclick=function(){comp=!comp;try{localStorage.setItem('trafico:compara
 $('dev').onclick=function(){devAbierto=true;verDev();$('aj').open=true;calendario()};
 $('guardar').onclick=guarda;$('hoyOn').onclick=hoyOn;$('hoyOff').onclick=hoyOff;
 function aviso(t){$('aviso').textContent=t}
-$('comp').onclick=function(){var z=zonaObj(),u=location.origin+location.pathname+'#'+z.id,t='Quan Surto? Mira cuánto se tarda según la hora de salida: '+z.nombre;
-  if(navigator.share){navigator.share({title:'Quan Surto?',text:t,url:u}).catch(function(){})}
-  else window.open('https://wa.me/?text='+encodeURIComponent(t+' '+u),'_blank')};
+$('comp').onclick=function(){var z=zonaObj(),u=location.origin+location.pathname+'?ref=amigo#'+z.id,t='Quan Surto? Mira cuánto se tarda según la hora de salida: '+z.nombre;
+  if(navigator.share){navigator.share({title:'Quan Surto?',text:t,url:u}).then(function(){cuenta('/compartir/completado','Comparte la app',true)}).catch(function(e){if(e&&e.name==='AbortError')cuenta('/compartir/cancelado','Cancela al compartir',true)})}
+  else{cuenta('/compartir/whatsapp-web','Comparte por WhatsApp (sin menú)',true);window.open('https://wa.me/?text='+encodeURIComponent(t+' '+u),'_blank')}};
 var pr=null,app=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;$('inst').hidden=!!app;
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();pr=e});
-window.addEventListener('appinstalled',function(){$('inst').hidden=true;aviso('Añadida a tu móvil.')});
-$('inst').onclick=function(){if(pr){pr.prompt();pr=null;return}
+window.addEventListener('appinstalled',function(){cuenta('/instalar/instalada','App instalada',true);$('inst').hidden=true;aviso('Añadida a tu móvil.')});
+$('inst').onclick=function(){cuenta('/instalar/clic','Pulsa Añadir al móvil',true);if(pr){var q=pr;pr=null;q.prompt();q.userChoice.then(function(c){cuenta('/instalar/'+(c.outcome==='accepted'?'aceptada':'rechazada'),'Instalación '+c.outcome,true)}).catch(function(){});return}
   aviso(/iPhone|iPad|iPod/.test(navigator.userAgent)?'En iPhone: pulsa el botón Compartir del navegador y elige «Añadir a pantalla de inicio».':'Abre el menú del navegador (⋮) y elige «Añadir a pantalla de inicio» o «Instalar app».')};
 // Estadísticas anónimas (GoatCounter). Las visitas del desarrollador no se cuentan.
 var cola=[];
@@ -348,13 +350,45 @@ function cuenta(path,title,ev){if(noContar())return;cola.push({path:path,title:t
   history.replaceState(null,'',location.pathname);aviso(f==='#no-contar'?'✔ Tus visitas desde este navegador ya no se cuentan.':'Tus visitas desde este navegador vuelven a contarse.')})();
 var ultZona='';
 function cuentaZona(){var z=zonaObj();if(z.id===ultZona)return;ultZona=z.id;cuenta('/zona/'+z.id,z.nombre)}
-$('comp').addEventListener('click',function(){cuenta('compartir-'+zonaObj().id,'Enviar a un amigo',true)});
-$('inst').addEventListener('click',function(){cuenta('anadir-al-movil','Añadir al móvil',true)});
-document.querySelector('.pie a.btn').addEventListener('click',function(){cuenta('opinion','Danos tu opinión',true)});
+// ---------- Métricas de producto, anónimas ----------
+// En el dispositivo solo se guardan contadores (no un identificador): sirven para saber cuánta gente vuelve.
+function hoyTxt(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function difDias(a,b){var p=function(s){var x=s.split('-');return Date.UTC(+x[0],+x[1]-1,+x[2])/864e5};return Math.round(p(b)-p(a))}
+function ord(n){return n>10?'11+':('0'+n).slice(-2)}
+function usoLocal(){var u={};try{u=JSON.parse(localStorage.getItem('trafico:u')||'{}')}catch(e){}return u}
+var esApp=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function medidasInicio(vuelta){
+  if(noContar())return;
+  var u=usoLocal(),ahora=Date.now(),hoyS=hoyTxt();
+  if(!vuelta){cuenta('/modo/'+(esApp?'app':'web'),esApp?'Entra desde la app instalada':'Entra desde el navegador',true);
+    if(esApp&&!u.app){u.app=1;cuenta('/instalar/primer-uso-app','Primer uso de la app instalada',true)}}
+  if(!u.t||ahora-u.t>30*60000){u.s=(u.s||0)+1;cuenta('/sesion/'+ord(u.s),'Sesión nº '+u.s,true)}
+  if(u.l!==hoyS){var gap=u.l?difDias(u.l,hoyS):0;u.d=(u.d||0)+1;cuenta('/dia/'+ord(u.d),'Día de uso nº '+u.d,true);
+    if(u.l)cuenta('/regreso/'+(gap<=1?'1-dia':gap<=3?'2-3-dias':gap<=7?'4-7-dias':gap<=14?'8-14-dias':'mas-de-14-dias'),'Vuelve tras '+gap+' días',true);
+    u.l=hoyS}
+  u.t=ahora;try{localStorage.setItem('trafico:u',JSON.stringify(u))}catch(e){}}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)medidasInicio(true)});
+(function(){if(/[?&]ref=amigo\b/.test(location.search)){cuenta('/compartido/entrada','Llega desde un enlace compartido',true);history.replaceState(null,'',location.pathname+location.hash)}})();
+var yaInteractuo=false;document.addEventListener('click',function(){if(yaInteractuo)return;yaInteractuo=true;cuenta('/interaccion','Visita con interacción',true)},true);
+$('sSub').addEventListener('click',function(){cuenta('/accion/subida','Mira la subida',true)});
+$('sBaj').addEventListener('click',function(){cuenta('/accion/bajada','Mira la bajada',true)});
+$('cmp').addEventListener('click',function(){cuenta('/accion/comparar','Pulsa Comparar',true)});
+sel.addEventListener('change',function(){cuenta('/accion/cambio-dia','Cambia de día',true)});
+$('cal').addEventListener('toggle',function(){if($('cal').open)cuenta('/accion/calendario','Abre el calendario',true)});
+$('comp').addEventListener('click',function(){cuenta('/compartir/intento','Pulsa Enviar a un amigo',true)});
+document.querySelector('.pie a.btn').addEventListener('click',function(){cuenta('/opinion/formulario','Abre el formulario',true)});
+var ultVacio='';
+function cuentaVacio(){var z=zonaObj(),k=z.id+'|'+sentido+'|'+vista;if(demo||k===ultVacio)return;ultVacio=k;cuenta('/vacio/'+z.id,'Sin datos en '+z.nombre,true)}
+(function(){var d=hoyTxt(),v='';try{v=localStorage.getItem('trafico:util')||''}catch(e){}
+  if(v===d){$('util').hidden=true;return}
+  function vota(s){cuenta('/util/'+s,s==='si'?'Le ha servido':'No le ha servido',true);try{localStorage.setItem('trafico:util',d)}catch(e){}
+    $('util').innerHTML='<p>¡Gracias!'+(s==='no'?' <a href="https://docs.google.com/forms/d/e/1FAIpQLSe5v1KfPJ_-lcJwktFakQekbk2eodOejUQ8ce3JznPfE7xiHw/viewform" target="_blank" rel="noopener">Cuéntanos qué falla</a>':'')+'</p>'}
+  $('utilSi').onclick=function(){vota('si')};$('utilNo').onclick=function(){vota('no')}})();
+$('nocontar').onclick=function(){try{localStorage.setItem('trafico:nocontar','1')}catch(e){}aviso('✔ Tus visitas desde este navegador ya no se cuentan.')};
 var nc='?'+Date.now();
 fetch('config.json'+nc).then(function(x){return x.json()}).then(function(c){cfg=c}).catch(function(){})
 .then(function(){return fetch('data.csv'+nc)}).then(function(x){if(!x.ok)throw 0;return x.text()}).then(function(t){datos=parse(t);uso(t)})
-.catch(function(){demo=true;datos=ejemplo()})
+.catch(function(){demo=true;datos=ejemplo();cuenta('/error/datos','No cargan los datos',true)})
 .then(function(){return fetch('festivos.json'+nc)}).then(function(x){return x.ok?x.json():{}}).then(function(j){fes=j.dias||{}}).catch(function(){})
 .then(arranca);
 // Se refresca sola: cada 2 minutos y al volver a la app.
