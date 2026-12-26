@@ -1727,3 +1727,12 @@ fecha_hora,sentido,minutos,minutos_sin_trafico,km,ruta,tipo,zona
 2026-12-26 12:20,subida,89.7,90.2,129.9,AP-7,extra,palafrugell
 2026-12-26 12:20,subida,117.5,119.8,154.0,C-16,extra,camprodon
 2026-12-26 12:20,subida,226.5,228.8,310.6,A-2 i N-230,extra,vielha
+2026-12-26 12:40,subida,107.0,105.8,146.5,C-16 i C-16,extra,cerdanya
+2026-12-26 12:40,subida,80.7,79.0,113.1,AP-7,extra,costa-brava
+2026-12-26 12:40,subida,53.8,43.8,41.3,C-32,extra,maresme
+2026-12-26 12:40,subida,92.6,93.0,140.5,C-32,extra,costa-daurada
+2026-12-26 12:40,subida,49.5,47.6,63.7,C-32,extra,calafell
+2026-12-26 12:40,subida,39.4,37.0,39.4,C-32,extra,sitges
+2026-12-26 12:40,subida,91.3,90.2,129.9,AP-7,extra,palafrugell
+2026-12-26 12:40,subida,116.0,119.8,154.0,C-16,extra,camprodon
+2026-12-26 12:40,subida,226.7,228.8,310.6,A-2 i N-230,extra,vielha
