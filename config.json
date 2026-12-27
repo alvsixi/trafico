@@ -50,17 +50,7 @@
   ],
   "dias_extra": [
     {
-      "fecha": "2026-12-07",
-      "sentido": "bajada",
-      "desde": "00:22"
-    },
-    {
-      "fecha": "2026-12-08",
-      "sentido": "bajada",
-      "desde": "10:00"
-    },
-    {
-      "fecha": "2026-12-26",
+      "fecha": "2026-12-31",
       "sentido": "subida",
       "desde": "10:00"
     },
