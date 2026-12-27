@@ -50,6 +50,7 @@ button.main{background:var(--mint);color:#0b1324;border-color:var(--mint);font-w
 .stat span{font-size:.8rem;color:var(--mute)}
 .chart{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 6px 6px;overflow:hidden;box-shadow:var(--sombra)}
 svg{display:block;width:100%;height:auto}
+.chart svg{touch-action:pan-y;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 svg text{fill:var(--mute);font-size:11px;font-family:inherit}
 .empty{background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:18px;color:var(--mute)}
 .note{color:var(--mute);font-size:.85rem;margin:10px 0}
@@ -202,6 +203,9 @@ function pinta(){
   if(!r.length){out.innerHTML='<div class="empty">No hay mediciones de '+sentido+' para este día todavía.</div>';cuentaVacio();return}
   var mn=r[0],mx=r[0];r.forEach(function(x){if(x.m<mn.m)mn=x;if(x.m>mx.m)mx=x});
   var last=r[r.length-1];
+  // Cota inferior: el tiempo "sin tráfico" de Google; si alguna medición queda por debajo, la línea baja hasta ella.
+  var sinT=r.map(function(x){return x.s}).filter(function(v){return v!=null&&v>0}),base=sinT.length?Math.min.apply(null,sinT):null,
+      cota=base!=null?Math.min(base,mn.m):null,cotaBaja=base!=null&&mn.m<base;
   var E=comp?estad():null,sl=E?E.slots:[],bw=null,ex=[];
   if(E){Object.keys(E.dias).forEach(function(d){var v=E.dias[d].slice().sort(function(a,b){return a.t-b.t});
       if(v.length>=6)ex.push({d:d,v:v,m:v.reduce(function(a,x){return a+x.m},0)/v.length})});
@@ -210,6 +214,7 @@ function pinta(){
   sl.forEach(function(s){tmin=Math.min(tmin,s.t);tmax=Math.max(tmax,s.t)});
   var t0=tmin,t1=Math.max(tmax,t0+30),top=mx.m,bot=mn.m;
   sl.forEach(function(s){top=Math.max(top,s.p95);bot=Math.min(bot,s.p5)});
+  if(cota!=null)bot=Math.min(bot,cota);
   if(bw){bw.b.v.forEach(function(x){bot=Math.min(bot,x.m)});bw.w.v.forEach(function(x){top=Math.max(top,x.m)})}
   var step=60,ymax,ymin;[10,15,20,30,60].some(function(s){step=s;ymax=Math.ceil(top*1.08/s)*s;ymin=Math.max(0,Math.floor(bot*.85/s)*s);return (ymax-ymin)/s<=5});
   var X=function(t){return L+(t-t0)/(t1-t0)*(W-L-R)},Y=function(m){return T+(1-(m-ymin)/(ymax-ymin))*(H-T-B)};
@@ -220,6 +225,7 @@ function pinta(){
   var g='',i,rg=t1-t0,pw=W-L-R,ts=120;[15,30,60,120].some(function(s){ts=s;return rg/s*46<=pw});
   for(i=ymin;i<=ymax;i+=step)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(i)+'" y2="'+Y(i)+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(Y(i)+4)+'" text-anchor="end">'+ejeY(i)+'</text>';
   for(i=Math.ceil(t0/ts)*ts;i<=t1;i+=ts)g+='<text x="'+X(i)+'" y="'+(H-10)+'" text-anchor="middle">'+hm(i)+'</text>';
+  if(cota!=null)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(cota).toFixed(1)+'" y2="'+Y(cota).toFixed(1)+'" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="'+(L+4)+'" y="'+(Y(cota)+14).toFixed(1)+'" style="font-size:10.5px;font-weight:600;paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round">'+(cotaBaja?'mínimo ':'sin tráfico ')+dur(cota)+'</text>';
   if(sl.length>1){g+=banda('p5','p95',.14)+banda('p25','p75',.26)}
   if(bw){g+=linea(bw.b.v,'var(--free)',1.3,.8)+linea(bw.w.v,'var(--bad)',1.3,.8)}
   if(sl.length>1)g+=linea(sl.map(function(s){return {t:s.t,m:s.med}}),'var(--ref)',2,1);
@@ -247,13 +253,25 @@ function pinta(){
     nota='<p class="note"><span style="color:var(--road)">━</span> este día · <span style="color:var(--ref)">━</span> mediana de '+nd+(nd===1?' día':' días')+(filAct==='hab'?' habituales':filAct==='esp'?' (puentes y añadidos)':'')+' · franja clara: 9 de cada 10 días · franja oscura: 5 de cada 10'
      +(bw?' · líneas finas: mejor día ('+etq(bw.b.d)+') y peor día ('+etq(bw.w.d)+')':'')+'.'
      +(tb&&tm&&tb.t<tm.t?' En un día malo (1 de cada 10), sal antes de las '+hm(tb.t)+'.':'')+'</p>'}
+  var leyenda='<p class="note">'+(cota!=null?'<span style="color:var(--mute)">╌</span> '+(cotaBaja?'mínimo medido (por debajo del «sin tráfico» de Google)':'sin tráfico (lo que tardarías sin atascos)')+' · ':'')+'Toca la gráfica para ver la hora y el tiempo.</p>';
   var esc=function(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')},otras={};
   r.forEach(function(x){if(tp(x)==='c')otras[x.ru]=1});var no=Object.keys(otras),n2='',hb=r.some(function(x){return tp(x)==='b'});
   if(zonaObj().id==='cerdanya'&&r.some(function(x){return x.ru}))n2='<p class="note"><span style="color:var(--road)">━</span> C-16 (túnel)'+(hb?' · <span style="color:var(--alt)">━</span> C-17 / Collada':'')+(no.length?' · <span style="color:var(--mute)">━</span> otras ('+no.slice(0,3).map(esc).join(', ')+')':'')+'.</p>';
   if(!cer){var vistas=[];r.forEach(function(x){if(x.ru){var k=claveRuta(x.ru);if(vistas.indexOf(k)<0)vistas.push(k)}});
     if(vistas.length)n2='<p class="note">Ruta más rápida: '+vistas.map(function(k){return '<span style="color:'+(COL[claves.indexOf(k)]||'var(--mute)')+'">━</span> '+esc(k)}).join(' · ')+'</p>'}
   out.innerHTML='<div class="stats">'+cards+'</div>'
-   +'<div class="chart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Minutos de trayecto según la hora de salida">'+g+'</svg></div>'+n2+nota}
+   +'<div class="chart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Minutos de trayecto según la hora de salida">'+g+'<g id="cur" pointer-events="none"></g></svg></div>'+leyenda+n2+nota;
+  var sv=out.querySelector('.chart svg'),cur=sv&&sv.querySelector('#cur');
+  if(sv&&cur){var tocar=function(ev){var b=sv.getBoundingClientRect();if(!b.width)return;var xv=(ev.clientX-b.left)*(W/b.width),p=r[0],dm=1e9,med=null;
+      r.forEach(function(x){var d=Math.abs(X(x.t)-xv);if(d<dm){dm=d;p=x}});
+      sl.forEach(function(s){if(Math.abs(s.t-p.t)<=10&&(!med||Math.abs(s.t-p.t)<Math.abs(med.t-p.t)))med=s});
+      var px=X(p.t),py=Y(p.m),w=150,hh=med?58:42,bx=Math.max(L,Math.min(W-R-w,px-w/2)),by=py-hh-14>T-8?py-hh-14:py+16;
+      cur.innerHTML='<line x1="'+px.toFixed(1)+'" x2="'+px.toFixed(1)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--ink)" stroke-dasharray="3 3" opacity=".5"/><circle cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="6" fill="var(--card)" stroke="var(--ink)" stroke-width="2.5"/><rect x="'+bx.toFixed(1)+'" y="'+by.toFixed(1)+'" width="'+w+'" height="'+hh+'" rx="9" fill="var(--ink)"/><text x="'+(bx+10).toFixed(1)+'" y="'+(by+17).toFixed(1)+'" style="fill:var(--card);font-size:13px;font-weight:700">'+hm(p.t)+' · '+dur(p.m)+'</text><text x="'+(bx+10).toFixed(1)+'" y="'+(by+33).toFixed(1)+'" style="fill:var(--card);font-size:11px;opacity:.85">llegas sobre las '+hm(p.t+p.m)+'</text>'+(med?'<text x="'+(bx+10).toFixed(1)+'" y="'+(by+49).toFixed(1)+'" style="fill:var(--card);font-size:11px;opacity:.85">mediana: '+dur(med.med)+'</text>':'');
+      if(!tocoGrafica){tocoGrafica=true;cuenta('/accion/toca-grafica','Toca la gráfica',true)}};
+    sv.addEventListener('pointerdown',tocar);sv.addEventListener('pointermove',tocar);
+    sv.addEventListener('pointerleave',function(ev){if(ev.pointerType==='mouse')cur.innerHTML=''})}}
+var tocoGrafica=false;
+document.addEventListener('pointerdown',function(e){var c=document.getElementById('cur');if(c&&!(e.target.closest&&e.target.closest('.chart svg')))c.innerHTML=''});
 function ahoraHM(){var n=new Date();return pad(n.getHours())+':'+pad(n.getMinutes())}
 function estadoHoy(){var a=extraDe(hoy());$('hoyEst').textContent=a?'Midiendo hoy desde las '+a.desde+' ('+a.sentido+') hasta las 24:00.':'Hoy no hay medición extra.'}
 function ajustes(){$('dest').value=destino();var o='';zonas().forEach(function(z){o+='<div class="f"><label>'+z.nombre+' · origen</label><input data-id="'+z.id+'" value=""></div>'});
