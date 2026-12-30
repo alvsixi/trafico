@@ -60,6 +60,50 @@
       "desde": "10:00"
     },
     {
+      "fecha": "2027-01-16",
+      "sentido": "subida",
+      "desde": "08:00",
+      "hasta": "24:00",
+      "tipo": "sabado",
+      "zonas": [
+        "cerdanya"
+      ],
+      "cada": 60
+    },
+    {
+      "fecha": "2027-01-18",
+      "sentido": "bajada",
+      "desde": "08:00",
+      "hasta": "24:00",
+      "tipo": "semana",
+      "zonas": [
+        "cerdanya"
+      ],
+      "cada": 60
+    },
+    {
+      "fecha": "2027-01-19",
+      "sentido": "bajada",
+      "desde": "08:00",
+      "hasta": "24:00",
+      "tipo": "semana",
+      "zonas": [
+        "cerdanya"
+      ],
+      "cada": 60
+    },
+    {
+      "fecha": "2027-01-20",
+      "sentido": "bajada",
+      "desde": "08:00",
+      "hasta": "24:00",
+      "tipo": "semana",
+      "zonas": [
+        "cerdanya"
+      ],
+      "cada": 60
+    },
+    {
       "fecha": "2027-03-25",
       "sentido": "subida",
       "desde": "10:00"

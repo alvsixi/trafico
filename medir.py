@@ -38,8 +38,12 @@ def franja_activa(cfg, ahora):
     t = ahora.hour * 60 + ahora.minute
     # Días añadidos a mano desde la página (calendario): solo valen el mismo día, hasta las 24:00.
     for e in cfg.get("dias_extra", []):
-        if e.get("fecha") == fecha and t >= minutos(e.get("desde", "00:00")):
-            return {"sentido": e.get("sentido", "bajada"), "tipo": "extra"}
+        if e.get("fecha") == fecha and minutos(e.get("desde", "00:00")) <= t < minutos(e.get("hasta", "24:00")):
+            # Campos opcionales de un día añadido: "tipo" (p. ej. "semana" o "sabado"), "zonas" (lista de ids) y "cada" (minutos entre mediciones).
+            cada = int(e.get("cada", HUECO_MIN))
+            if cada >= HUECO_MANANA and ahora.minute >= LIMITE_MANANA:
+                return None  # medición horaria: solo se acepta en la primera media hora
+            return {"sentido": e.get("sentido", "bajada"), "tipo": e.get("tipo", "extra"), "zonas": e.get("zonas"), "hueco": cada}
     hoy = cfg.get("hoy")  # formato antiguo de "medir hoy"
     if hoy and hoy.get("fecha") == fecha and t >= minutos(hoy.get("desde", "00:00")):
         return {"sentido": hoy.get("sentido", "bajada"), "tipo": "extra"}
@@ -139,7 +143,10 @@ def main():
         sys.exit("Falta el secreto GOOGLE_MAPS_API_KEY")
 
     filas, avisos = [], []
-    for z in zonas_cfg(cfg):
+    zonas_a_medir = zonas_cfg(cfg)
+    if franja.get("zonas"):
+        zonas_a_medir = [z for z in zonas_a_medir if z["id"] in franja["zonas"]]
+    for z in zonas_a_medir:
         if usadas_dia + len(filas) >= MAX_POR_DIA or usadas_mes + len(filas) >= MAX_POR_MES:
             avisos.append("tope alcanzado, se omiten las zonas restantes")
             break
