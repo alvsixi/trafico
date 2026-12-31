@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hace una medición con la API de rutas de Google si ahora toca según config.json
 y la añade a data.csv. Lo ejecuta GitHub Actions cada 20 minutos (solo stdlib).
-Horario fijo: viernes (subida) y domingo (bajada), 10:00-14:00 cada hora y 14:00-24:00 cada 20 min. Más una petición puntual
+Horario semanal fijo: se mide la Cerdanya todos los días de 8:00 a 24:00 (sentido principal cada 20 min, el otro cada hora). Más una petición puntual
 "hoy" en config.json que solo vale el mismo día. Mide varias zonas (config.json: "zonas") hacia el mismo destino. Topes duros: 450 consultas al día y 4.500 al mes.
 Guarda también la descripción de la ruta que elige Google (p. ej. por qué carretera va)."""
 import csv, json, os, sys, urllib.request
@@ -19,51 +19,61 @@ def minutos(hhmm):
     return int(h) * 60 + int(m)
 
 
-# Horario FIJO: no se lee de config.json, así nadie puede aumentar las consultas desde los ajustes.
-FRANJAS = [
-    {"dias": ["viernes"], "sentido": "subida", "desde": "14:00", "hasta": "24:00"},
-    {"dias": ["domingo"], "sentido": "bajada", "desde": "14:00", "hasta": "24:00"},
-]
-MAX_POR_DIA = 450  # tope duro al día (9 zonas x 48 mediciones, de 8 a 24 h cada 20 min)
+# Horario SEMANAL FIJO: no se lee de config.json, así nadie puede aumentar las consultas desde los ajustes.
+# Se mide cada día de 8:00 a 24:00. Para cada día: (sentido, tipo de día, minutos entre mediciones).
+# El sentido principal va cada 20 min; el otro, cada hora.
+# Tipos: fijo = viernes (subida) y domingo (bajada) de siempre; sabado = sábado y subida del domingo; semana = lunes a jueves y bajada del viernes;
+# otro = los sentidos secundarios de viernes y domingo.
+SEMANA = {
+    "lunes": [("bajada", "semana", 60), ("subida", "semana", 60)],
+    "martes": [("bajada", "semana", 60), ("subida", "semana", 60)],
+    "miercoles": [("bajada", "semana", 60), ("subida", "semana", 60)],
+    "jueves": [("bajada", "semana", 60), ("subida", "semana", 60)],
+    "viernes": [("subida", "fijo", 20), ("bajada", "otro", 60)],
+    "sabado": [("subida", "sabado", 20), ("bajada", "sabado", 60)],
+    "domingo": [("bajada", "fijo", 20), ("subida", "otro", 60)],
+}
+DESDE_SEMANA, HASTA_SEMANA = "08:00", "24:00"
+MAX_POR_DIA = 450  # tope duro al día (con una sola zona activa se usan unas 64; el margen permite reactivar zonas)
 MAX_POR_MES = 4500  # tope duro al mes, por debajo del cupo gratuito de Google (5.000)
 COLUMNAS = ["fecha_hora", "sentido", "minutos", "minutos_sin_trafico", "km", "ruta", "tipo", "zona"]
 HUECO_MIN = 20  # minutos: se mide una vez por hueco (14:00-14:20, 14:20-14:40...), llegue el disparo cuando llegue
-HUECO_MANANA = 60  # por la mañana (10-14 h) de viernes y domingo, un hueco por hora
-LIMITE_MANANA = 30  # por la mañana solo se acepta un disparo tardío hasta el minuto 30 de la hora
+HUECO_MANANA = 60  # huecos de una hora (sentido secundario y días de poco tráfico)
+LIMITE_MANANA = 30  # en huecos de una hora solo se acepta un disparo tardío hasta el minuto 30
 
 
-def franja_activa(cfg, ahora):
-    """Devuelve la franja que toca ahora (horario fijo o petición de 'medir hoy'), o None."""
+def tareas_activas(cfg, ahora):
+    """Lista de mediciones que tocan ahora: cada una con sentido, tipo, hueco (minutos) y, a veces, zonas."""
     dia, fecha = DIAS[ahora.weekday()], ahora.strftime("%Y-%m-%d")
     t = ahora.hour * 60 + ahora.minute
-    # Días añadidos a mano desde la página (calendario): solo valen el mismo día, hasta las 24:00.
+    # Días añadidos a mano desde la página (calendario): sustituyen al horario semanal ese día.
     for e in cfg.get("dias_extra", []):
         if e.get("fecha") == fecha and minutos(e.get("desde", "00:00")) <= t < minutos(e.get("hasta", "24:00")):
-            # Campos opcionales de un día añadido: "tipo" (p. ej. "semana" o "sabado"), "zonas" (lista de ids) y "cada" (minutos entre mediciones).
+            # Campos opcionales: "tipo", "zonas" (lista de ids) y "cada" (minutos entre mediciones).
             cada = int(e.get("cada", HUECO_MIN))
             if cada >= HUECO_MANANA and ahora.minute >= LIMITE_MANANA:
-                return None  # medición horaria: solo se acepta en la primera media hora
-            return {"sentido": e.get("sentido", "bajada"), "tipo": e.get("tipo", "extra"), "zonas": e.get("zonas"), "hueco": cada}
+                return []
+            return [{"sentido": e.get("sentido", "bajada"), "tipo": e.get("tipo", "extra"), "zonas": e.get("zonas"), "hueco": cada}]
     hoy = cfg.get("hoy")  # formato antiguo de "medir hoy"
     if hoy and hoy.get("fecha") == fecha and t >= minutos(hoy.get("desde", "00:00")):
-        return {"sentido": hoy.get("sentido", "bajada"), "tipo": "extra"}
-    for f in FRANJAS:
-        if dia in f["dias"] and minutos(f["desde"]) <= t < minutos(f["hasta"]):
-            return f
-        # Mañana de viernes y domingo: una sola medición por hora (10, 11, 12 y 13 h).
-        if dia in f["dias"] and 600 <= t < minutos(f["desde"]) and ahora.minute < LIMITE_MANANA:
-            return {**f, "hueco": HUECO_MANANA}
-    return None
+        return [{"sentido": hoy.get("sentido", "bajada"), "tipo": "extra", "hueco": HUECO_MIN}]
+    tareas = []
+    if minutos(DESDE_SEMANA) <= t < minutos(HASTA_SEMANA):
+        for sentido, tipo, cada in SEMANA[dia]:
+            if cada >= HUECO_MANANA and ahora.minute >= LIMITE_MANANA:
+                continue
+            tareas.append({"sentido": sentido, "tipo": tipo, "hueco": cada})
+    return tareas
 
 
-def ultima_medicion():
-    """Fecha y hora de la última medición real (las pruebas manuales no cuentan)."""
+def ultima_medicion(sentido=None):
+    """Fecha y hora de la última medición real, del sentido indicado (las pruebas manuales no cuentan)."""
     ruta = RAIZ / "data.csv"
     if not ruta.exists():
         return None
     for l in reversed(ruta.read_text(encoding="utf-8").splitlines()[1:]):
         c = l.split(",")
-        if not l.strip() or (len(c) > 6 and c[6] == "prueba"):
+        if not l.strip() or (len(c) > 6 and c[6] == "prueba") or (sentido and c[1:2] != [sentido]):
             continue
         try:
             return datetime.strptime(c[0], "%Y-%m-%d %H:%M")
@@ -120,51 +130,56 @@ def main():
     cfg = json.loads((RAIZ / "config.json").read_text(encoding="utf-8"))
     ahora = datetime.now(ZoneInfo(cfg.get("huso_horario") or cfg.get("zona", "Europe/Madrid")))
     if os.environ.get("FORZAR"):  # prueba manual desde GitHub: mide aunque no toque
-        franja = {"sentido": os.environ.get("SENTIDO") or "bajada", "tipo": "prueba"}
+        tareas = [{"sentido": os.environ.get("SENTIDO") or "bajada", "tipo": "prueba", "hueco": HUECO_MIN}]
     else:
-        franja = franja_activa(cfg, ahora)
-    if not franja:
+        tareas = tareas_activas(cfg, ahora)
+    if not tareas:
         print(f"{ahora:%a %H:%M}: hoy no toca medir")
         return
     fecha, mes = ahora.strftime("%Y-%m-%d"), ahora.strftime("%Y-%m")
-    usadas_dia, usadas_mes = consultas(fecha), consultas(mes)
-    if usadas_dia >= MAX_POR_DIA or usadas_mes >= MAX_POR_MES:
-        print(f"{ahora:%a %H:%M}: tope alcanzado (hoy {usadas_dia}/{MAX_POR_DIA}, este mes {usadas_mes}/{MAX_POR_MES})")
-        return
-    if not os.environ.get("FORZAR"):
-        if hueco_ocupado(ahora, ultima_medicion(), franja.get("hueco", HUECO_MIN)):
-            print(f"{ahora:%a %H:%M}: ya hay una medición en este hueco")
-            return
-    sentido = franja.get("sentido", "bajada")
-    tipo = franja.get("tipo", "fijo")  # fijo = viernes/domingo habituales; extra = día añadido a mano
     destino = cfg.get("destino") or cfg["casa"]
     clave = os.environ.get("GOOGLE_MAPS_API_KEY")
     if not clave:
         sys.exit("Falta el secreto GOOGLE_MAPS_API_KEY")
-
-    filas, avisos = [], []
-    zonas_a_medir = zonas_cfg(cfg)
-    if franja.get("zonas"):
-        zonas_a_medir = [z for z in zonas_a_medir if z["id"] in franja["zonas"]]
-    for z in zonas_a_medir:
-        if usadas_dia + len(filas) >= MAX_POR_DIA or usadas_mes + len(filas) >= MAX_POR_MES:
-            avisos.append("tope alcanzado, se omiten las zonas restantes")
-            break
-        origen, fin = (z["origen"], destino) if sentido == "bajada" else (destino, z["origen"])
-        try:
-            con, sin, km, desc = consultar(clave, origen, fin)
-        except Exception as e:
-            avisos.append(f"{z['id']}: error al consultar Google: {e}")
+    hubo_exito, fallo = False, ""
+    for tarea in tareas:
+        usadas_dia, usadas_mes = consultas(fecha), consultas(mes)
+        if usadas_dia >= MAX_POR_DIA or usadas_mes >= MAX_POR_MES:
+            print(f"{ahora:%a %H:%M}: tope alcanzado (hoy {usadas_dia}/{MAX_POR_DIA}, este mes {usadas_mes}/{MAX_POR_MES})")
+            return
+        sentido, tipo = tarea.get("sentido", "bajada"), tarea.get("tipo", "fijo")
+        if not os.environ.get("FORZAR") and hueco_ocupado(ahora, ultima_medicion(sentido), tarea.get("hueco", HUECO_MIN)):
+            print(f"{ahora:%a %H:%M} {sentido}: ya hay una medición en este hueco")
             continue
-        filas.append([ahora.strftime("%Y-%m-%d %H:%M"), sentido, con, sin, km, desc, tipo, z["id"]])
-        print(f"{ahora:%a %H:%M} {z['id']} {sentido}: {con} min (sin tráfico {sin}) ruta: {desc or '?'}")
-    for a in avisos:
-        print("Aviso:", a)
-    if not filas:
-        if avisos and "tope" not in avisos[0]:
-            sys.exit("No se pudo medir ninguna zona")
-        return
+        zonas_a_medir = zonas_cfg(cfg)
+        if tarea.get("zonas"):
+            zonas_a_medir = [z for z in zonas_a_medir if z["id"] in tarea["zonas"]]
+        filas, avisos = [], []
+        for z in zonas_a_medir:
+            if usadas_dia + len(filas) >= MAX_POR_DIA or usadas_mes + len(filas) >= MAX_POR_MES:
+                avisos.append("tope alcanzado, se omiten las zonas restantes")
+                break
+            origen, fin = (z["origen"], destino) if sentido == "bajada" else (destino, z["origen"])
+            try:
+                con, sin, km, desc = consultar(clave, origen, fin)
+            except Exception as e:
+                avisos.append(f"{z['id']}: error al consultar Google: {e}")
+                continue
+            filas.append([ahora.strftime("%Y-%m-%d %H:%M"), sentido, con, sin, km, desc, tipo, z["id"]])
+            print(f"{ahora:%a %H:%M} {z['id']} {sentido}: {con} min (sin tráfico {sin}) ruta: {desc or '?'}")
+        for a in avisos:
+            print("Aviso:", a)
+        if not filas:
+            if avisos and "tope" not in avisos[0]:
+                fallo = avisos[0]
+            continue
+        hubo_exito = True
+        guarda(filas)
+    if fallo and not hubo_exito:
+        sys.exit("No se pudo medir ninguna zona: " + fallo)
 
+
+def guarda(filas):
     ruta = RAIZ / "data.csv"
     nuevo = not ruta.exists() or ruta.stat().st_size == 0  # sin cabecera si el archivo está vacío
     if not nuevo:  # amplía la cabecera antigua con las columnas que falten (también arregla finales de línea de Windows)

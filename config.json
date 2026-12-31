@@ -10,42 +10,50 @@
     {
       "id": "costa-brava",
       "nombre": "Costa Brava (S'Agaró)",
-      "origen": "S'Agaró, Girona"
+      "origen": "S'Agaró, Girona",
+      "activa": false
     },
     {
       "id": "maresme",
       "nombre": "Maresme (Llavaneres)",
-      "origen": "Sant Andreu de Llavaneres, Barcelona"
+      "origen": "Sant Andreu de Llavaneres, Barcelona",
+      "activa": false
     },
     {
       "id": "costa-daurada",
       "nombre": "Costa Daurada (Calafat)",
-      "origen": "Calafat, l'Ametlla de Mar, Tarragona"
+      "origen": "Calafat, l'Ametlla de Mar, Tarragona",
+      "activa": false
     },
     {
       "id": "calafell",
       "nombre": "Costa Daurada (Calafell)",
-      "origen": "Calafell, Tarragona"
+      "origen": "Calafell, Tarragona",
+      "activa": false
     },
     {
       "id": "sitges",
       "nombre": "Sitges",
-      "origen": "Sitges, Barcelona"
+      "origen": "Sitges, Barcelona",
+      "activa": false
     },
     {
       "id": "palafrugell",
       "nombre": "Costa Brava (Palafrugell)",
-      "origen": "Palafrugell, Girona"
+      "origen": "Palafrugell, Girona",
+      "activa": false
     },
     {
       "id": "camprodon",
       "nombre": "Ripollès (Camprodon)",
-      "origen": "Camprodon, Girona"
+      "origen": "Camprodon, Girona",
+      "activa": false
     },
     {
       "id": "vielha",
       "nombre": "Val d'Aran (Vielha)",
-      "origen": "Vielha, Lleida"
+      "origen": "Vielha, Lleida",
+      "activa": false
     }
   ],
   "dias_extra": [
@@ -58,50 +66,6 @@
       "fecha": "2027-01-05",
       "sentido": "bajada",
       "desde": "10:00"
-    },
-    {
-      "fecha": "2027-01-16",
-      "sentido": "subida",
-      "desde": "08:00",
-      "hasta": "24:00",
-      "tipo": "sabado",
-      "zonas": [
-        "cerdanya"
-      ],
-      "cada": 60
-    },
-    {
-      "fecha": "2027-01-18",
-      "sentido": "bajada",
-      "desde": "08:00",
-      "hasta": "24:00",
-      "tipo": "semana",
-      "zonas": [
-        "cerdanya"
-      ],
-      "cada": 60
-    },
-    {
-      "fecha": "2027-01-19",
-      "sentido": "bajada",
-      "desde": "08:00",
-      "hasta": "24:00",
-      "tipo": "semana",
-      "zonas": [
-        "cerdanya"
-      ],
-      "cada": 60
-    },
-    {
-      "fecha": "2027-01-20",
-      "sentido": "bajada",
-      "desde": "08:00",
-      "hasta": "24:00",
-      "tipo": "semana",
-      "zonas": [
-        "cerdanya"
-      ],
-      "cada": 60
     },
     {
       "fecha": "2027-03-25",
