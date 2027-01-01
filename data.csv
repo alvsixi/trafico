@@ -2548,3 +2548,4 @@ fecha_hora,sentido,minutos,minutos_sin_trafico,km,ruta,tipo,zona
 2027-01-01 16:01,subida,103.2,105.8,146.5,C-16 i C-16,fijo,cerdanya
 2027-01-01 16:01,bajada,114.6,109.3,146.1,C-16,otro,cerdanya
 2027-01-01 16:20,subida,104.1,105.8,146.5,C-16 i C-16,fijo,cerdanya
+2027-01-01 16:40,subida,106.0,105.8,146.5,C-16 i C-16,fijo,cerdanya
