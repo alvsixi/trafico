@@ -45,6 +45,7 @@ button.main{background:var(--mint);color:#0b1324;border-color:var(--mint);font-w
 :focus-visible{outline:2px solid var(--road);outline-offset:2px}
 .zsel{font-size:1.05rem;font-weight:600}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px}
+.stat.wide{grid-column:1/-1;flex-basis:100%}.stat input[type=time]{padding:3px 8px;border-radius:8px;font-weight:700}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:var(--sombra)}
 .stat b{display:block;font-size:1.65rem;line-height:1.2;font-weight:800;letter-spacing:-.01em}
 .stat span{font-size:.8rem;color:var(--mute)}
@@ -241,8 +242,22 @@ function estad(forzado){filAct=forzado||(fil==='auto'?tipoVista():fil);var g={},
   var sl=Object.keys(g).map(Number).sort(function(a,b){return a-b}).map(function(k){var v=Object.keys(g[k]).map(function(d){return g[k][d]});
     return {t:k,n:v.length,med:pct(v,.5),p5:pct(v,.05),p25:pct(v,.25),p75:pct(v,.75),p90:pct(v,.9),p95:pct(v,.95)}});
   return {slots:sl,dias:dias}}
+// ---------- Hora de llegada deseada: ventana de salida ----------
+function llegadaGuardada(se){var v='19:00';try{v=localStorage.getItem('trafico:llegada:'+se)||v}catch(e){}return /^\d\d:\d\d$/.test(v)?v:'19:00'}
+function aMin(s){var p=s.split(':');return +p[0]*60+ +p[1]}
+// Última salida (en minutos) con la que se llega a tiempo, interpolando entre franjas. k: 'med' (día normal) o 'p90' (día malo).
+function salidaMax(sl,k,ll){if(sl.length<2)return null;var mejor=null,fin=sl[sl.length-1].t;
+  for(var t=sl[0].t;t<=fin;t+=5){var i=0;while(i<sl.length-2&&sl[i+1].t<=t)i++;var a=sl[i],b=sl[i+1],f=b.t>a.t?(t-a.t)/(b.t-a.t):0;
+    if(t+a[k]+(b[k]-a[k])*f<=ll)mejor=t}
+  return mejor}
+function tarjetaLlegada(se,sl,nd){var ll=llegadaGuardada(se),L=aMin(ll),tm=salidaMax(sl,'med',L),tb=salidaMax(sl,'p90',L),r,d;
+  if(tm==null&&tb==null){r='Con las mediciones de este tipo de día no se llega a esa hora';d='Prueba con una hora de llegada más tarde.'}
+  else{if(tb==null)tb=tm;
+    r=(tm-tb<10)?'Sal a las '+hm(tm):'Sal entre las '+hm(tb)+' y las '+hm(tm);
+    d='Día normal: hasta las '+hm(tm)+' · día malo (1 de cada 10): antes de las '+hm(tb)+' · según '+nd+(nd===1?' día':' días')+(nd<3?' (orientativo)':'')}
+  return '<div class="stat wide"><span>🎯 Quiero llegar a las <input type="time" id="llegada" value="'+ll+'" aria-label="Hora de llegada"></span><b style="color:var(--ref)">'+r+'</b><span>'+d+'</span></div>'}
 function tarde(sl,k){var r=null;sl.forEach(function(s){if(s.t+s[k]<=1440)r=s});return r}
-function ejeY(m){m=Math.round(m);var h=Math.floor(m/60),n=m%60;return h?(n?h+' h '+n:h+' h'):n+' min'}
+function ejeY(m){m=Math.round(m);var h=Math.floor(m/60),n=m%60;return h?(n?h+'h'+pad(n):h+'h'):n+' min'}
 // Tendencia (solo cuando se mira el día de hoy).
 function estado(){var el=$('estado');el.innerHTML='';if(demo||vista!==hoy())return;
   var r=datosZ().filter(function(x){return x.d===vista&&x.se===sentido}).sort(function(a,b){return a.t-b.t});if(!r.length)return;
@@ -290,16 +305,16 @@ function pinta(){
   sl.forEach(function(s){top=Math.max(top,s.p95);bot=Math.min(bot,s.p5)});
   if(cota!=null)bot=Math.min(bot,cota);
   if(bw){bw.b.v.forEach(function(x){bot=Math.min(bot,x.m)});bw.w.v.forEach(function(x){top=Math.max(top,x.m)})}
-  var step=60,ymax,ymin;[10,15,20,30,60].some(function(s){step=s;ymax=Math.ceil(top*1.08/s)*s;ymin=Math.max(0,Math.floor(bot*.85/s)*s);return (ymax-ymin)/s<=5});
+  var step=60,ymax,ymin=Math.max(0,Math.floor((bot-2)/5)*5);[5,10,15,20,30,60].some(function(s){step=s;ymax=Math.ceil(top*1.06/s)*s;return (ymax-ymin)/s<=5});
   var X=function(t){return L+(t-t0)/(t1-t0)*(W-L-R)},Y=function(m){return T+(1-(m-ymin)/(ymax-ymin))*(H-T-B)};
   var pt=function(t,m){return X(t).toFixed(1)+','+Y(m).toFixed(1)};
   var banda=function(a,b,o){var up=sl.map(function(s){return pt(s.t,s[b])}),lo=sl.map(function(s){return pt(s.t,s[a])}).reverse();
     return '<path d="M'+up.join(' L')+' L'+lo.join(' L')+'Z" fill="var(--ref)" opacity="'+o+'"/>'};
   var linea=function(v,c,w,o){return '<path d="M'+v.map(function(x){return pt(x.t,x.m)}).join(' L')+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" opacity="'+o+'" stroke-linejoin="round"/>'};
   var g='',i,rg=t1-t0,pw=W-L-R,ts=120;[15,30,60,120].some(function(s){ts=s;return rg/s*46<=pw});
-  for(i=ymin;i<=ymax;i+=step)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(i)+'" y2="'+Y(i)+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(Y(i)+4)+'" text-anchor="end">'+ejeY(i)+'</text>';
+  for(i=Math.ceil(ymin/step)*step;i<=ymax;i+=step)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(i)+'" y2="'+Y(i)+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(Y(i)+4)+'" text-anchor="end">'+ejeY(i)+'</text>';
   for(i=Math.ceil(t0/ts)*ts;i<=t1;i+=ts)g+='<text x="'+X(i)+'" y="'+(H-10)+'" text-anchor="middle">'+hm(i)+'</text>';
-  if(cota!=null)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(cota).toFixed(1)+'" y2="'+Y(cota).toFixed(1)+'" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="'+(L+4)+'" y="'+(Y(cota)+14).toFixed(1)+'" style="font-size:10.5px;font-weight:600;paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round">'+(cotaBaja?'mínimo ':'sin tráfico ')+dur(cota)+'</text>';
+  if(cota!=null)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(cota).toFixed(1)+'" y2="'+Y(cota).toFixed(1)+'" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="'+(L+4)+'" y="'+(Y(cota)+14>H-B-3?Y(cota)-5:Y(cota)+14).toFixed(1)+'" style="font-size:10.5px;font-weight:600;paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round">'+(cotaBaja?'mínimo ':'sin tráfico ')+dur(cota)+'</text>';
   if(sl.length>1){g+=banda('p5','p95',.14)+banda('p25','p75',.26)}
   if(bw){g+=linea(bw.b.v,'var(--free)',1.3,.8)+linea(bw.w.v,'var(--bad)',1.3,.8)}
   if(sl.length>1)g+=linea(sl.map(function(s){return {t:s.t,m:s.med}}),'var(--ref)',2,1);
@@ -313,7 +328,7 @@ function pinta(){
     for(i=1;i<r.length;i++)g+='<path d="M'+pt(r[i-1].t,r[i-1].m)+' L'+pt(r[i].t,r[i].m)+'" fill="none" stroke="'+cl(r[i])+'" stroke-width="2.5" stroke-linecap="round"/>'}
   if(r.length<40)r.forEach(function(x){g+='<circle cx="'+X(x.t)+'" cy="'+Y(x.m)+'" r="3.5" fill="'+cl(x)+'"/>'});
   if(r.length>1)g+='<circle cx="'+X(mn.t)+'" cy="'+Y(mn.m)+'" r="5.5" fill="var(--free)"/><circle cx="'+X(mx.t)+'" cy="'+Y(mx.m)+'" r="5.5" fill="var(--bad)"/>';
-  var etqP=function(p,c,abajo){var x=X(p.t),an=x<L+40?'start':x>W-R-40?'end':'middle',y=abajo?Math.min(Y(p.m)+18,H-B-3):Math.max(Y(p.m)-10,12);
+  var etqP=function(p,c,abajo){var x=X(p.t),an=x<L+40?'start':x>W-R-40?'end':'middle',y=abajo&&Y(p.m)+18<=H-B-3?Y(p.m)+18:Math.max(Y(p.m)-10,12);
     return '<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" text-anchor="'+an+'" style="fill:'+c+';font-weight:600;font-size:12px;paint-order:stroke;stroke:var(--card);stroke-width:3px;stroke-linejoin:round">'+dur(p.m)+'</text>'};
   if(r.length>1)g+=etqP(mn,'var(--free)',1)+etqP(mx,'var(--bad)',0);
   if(!prev)g+='<circle cx="'+X(last.t).toFixed(1)+'" cy="'+Y(last.m).toFixed(1)+'" r="7" fill="none" stroke="var(--ink)" stroke-width="2"/>';
@@ -321,12 +336,12 @@ function pinta(){
   var cards='<div class="stat"><span>Mejor salida</span><b style="color:var(--free)">'+hm(mn.t)+'</b><span>'+dur(mn.m)+'</span></div>'
    +'<div class="stat"><span>Peor salida</span><b style="color:var(--bad)">'+hm(mx.t)+'</b><span>'+dur(mx.m)+'</span></div>'
    +(prev?'<div class="stat"><span>Basado en</span><b>'+prev.nd+(prev.nd===1?' día':' días')+'</b><span>'+TIPO_TXT[prev.cls]+'</span></div>':'<div class="stat"><span>Última medición</span><b>'+dur(last.m)+'</b><span>a las '+hm(last.t)+'</span></div>');
+  var Ell=E||estad();cards+=tarjetaLlegada(sentido,Ell.slots,Object.keys(Ell.dias).length);
   var nota='';
-  if(vc){var tm=tarde(sl,'med'),tb=tarde(sl,'p90'),nd=Object.keys(E.dias).length;
-    cards+='<div class="stat"><span>Salir como muy tarde</span><b style="color:var(--ref)">'+(tm?hm(tm.t):'—')+'</b><span>'+(tm?'llegas sobre las '+hm(tm.t+tm.med):'no llegas antes de las 24:00')+'</span></div>';
+  if(vc){var nd=Object.keys(E.dias).length;
     nota='<p class="note"><span style="color:var(--road)">━</span> este día · <span style="color:var(--ref)">━</span> mediana de '+nd+(nd===1?' día':' días')+({hab:' habituales',esp:' (puentes y añadidos)',sab:' (sábados)',sem:' (entre semana)',otr:' (mismo sentido y tipo)'}[filAct]||'')+' · franja clara: 9 de cada 10 días · franja oscura: 5 de cada 10'
      +(bw?' · líneas finas: mejor día ('+etq(bw.b.d)+') y peor día ('+etq(bw.w.d)+')':'')+'.'
-     +(tb&&tm&&tb.t<tm.t?' En un día malo (1 de cada 10), sal antes de las '+hm(tb.t)+'.':'')+'</p>'}
+     +'</p>'}
   if(prev)nota='<p class="note"><span style="color:var(--ref)">━</span> previsión (mediana de '+prev.nd+' '+(prev.nd===1?'día':'días')+') · franja clara: 9 de cada 10 días · franja oscura: 5 de cada 10.</p>';
   var leyenda='<p class="note">'+(cota!=null?'<span style="color:var(--mute)">╌</span> '+(cotaBaja?'mínimo medido (por debajo del «sin tráfico» de Google)':'sin tráfico (lo que tardarías sin atascos)')+' · ':'')+'Toca la gráfica para ver la hora y el tiempo.</p>';
   var esc=function(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;')},otras={};
@@ -336,6 +351,7 @@ function pinta(){
     if(vistas.length)n2='<p class="note">Ruta más rápida: '+vistas.map(function(k){return '<span style="color:'+(COL[claves.indexOf(k)]||'var(--mute)')+'">━</span> '+esc(k)}).join(' · ')+'</p>'}
   out.innerHTML='<div class="stats">'+cards+'</div>'
    +'<div class="chart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Minutos de trayecto según la hora de salida">'+g+'<g id="cur" pointer-events="none"></g></svg></div>'+leyenda+n2+nota;
+  var ll=$('llegada');if(ll)ll.onchange=function(){if(/^\d\d:\d\d$/.test(ll.value)){try{localStorage.setItem('trafico:llegada:'+sentido,ll.value)}catch(e){}cuenta('/accion/hora-llegada','Cambia la hora de llegada',true);pinta()}};
   var sv=out.querySelector('.chart svg'),cur=sv&&sv.querySelector('#cur');
   if(sv&&cur){var tocar=function(ev){var b=sv.getBoundingClientRect();if(!b.width)return;var xv=(ev.clientX-b.left)*(W/b.width),p=r[0],dm=1e9,med=null;
       r.forEach(function(x){var d=Math.abs(X(x.t)-xv);if(d<dm){dm=d;p=x}});
